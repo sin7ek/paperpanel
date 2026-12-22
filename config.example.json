@@ -1,0 +1,18 @@
+{
+  "ha_url": "http://homeassistant.local:8123",
+  "player": "media_player.kinderkamer",
+  "spotify_player": "media_player.spotify_family",
+  "spotify_source": "Kinderkamer",
+  "host": "0.0.0.0",
+  "port": 8765,
+  "poll_seconds": 4,
+  "allowed_hosts": [],
+  "playlists": [],
+  "theme": "light",
+  "max_volume": 1.0,
+  "status_poll_seconds": 1.5,
+  "auto_playlists": true,
+  "allow_explicit": false,
+  "default_profile_name": "Family",
+  "profiles": []
+}

@@ -1,0 +1,47 @@
+# Changelog
+
+## 0.3.1
+- Gevulde en omlijnde grafische hartjes in lijst, tegels en speler, zonder lettertypeafhankelijkheid.
+- Kleinere favorietknop in lijst voor meer ruimte voor titels.
+
+## 0.3.0
+- Tegel-/lijstweergave en A-Z, Z-A, favorieten eerst of originele volgorde; voorkeur per profiel en categorie.
+- Profielkeuze bij eerste start, laatst gebruikte profiel onthouden, wisselknop.
+- Afzonderlijke HA Spotify-entiteit en OAuth-token per profiel; server-side toegestane speakers en optionele gehashte PIN.
+- Gebruikersservice voor automatisch starten; links/rechts en PageUp/PageDown indien ontvangen door browser.
+- HA-beheerinterface en Music Assistant/Navidrome blijven volgende stappen.
+
+## 0.2.3
+- Zon/maan vervangen door grafische CSS-iconen zonder afhankelijkheid van Unicode-lettertypen.
+- Standaard volumebereik 0–100%; een aangepaste max_volume in config.json blijft gerespecteerd.
+
+## 0.2.2
+- Cache-busting voor alle GET-API-verzoeken, plus verse configuratie bij bibliotheek/zoeken.
+- Zoekscherm is toegankelijk ongeacht eerder gecachte koppelingsstatus; de server valideert zoekopdrachten.
+- Statuspolling start ook wanneer de initiële configuratieaanvraag faalt.
+
+## 0.2.1
+- Permanente HA-tokenopslag (0600), pas na succesvolle validatie, met expliciete ha-login voor vervanging.
+- Duidelijkere 401/403-foutmeldingen.
+- Spotify-accountbevestiging accepteert Enter.
+
+## 0.2.0
+- Snellere statuspolling (1,5 seconde).
+- HA Spotify-mediabibliotheek: automatische import van playlists, gevolgde artiesten, opgeslagen nummers en albums.
+- Optionele eigen Spotify Web API-koppeling (PKCE) voor zoeken en echte Spotify-favorieten.
+- Favorietknop per item en bij het actuele Spotify-nummer indien herkenbaar.
+- Zon/maan-themaschakelaar met lokale voorkeur.
+- Paginering met 2 of 4 items per pagina afhankelijk van schermhoogte.
+
+## 0.1.1
+- Compacte, viewport-afhankelijke interface met vier playlisttegels per pagina.
+- Scroll-/zoomlock; eenmalige poging om de adresbalk van oude WebKit te verbergen.
+- Licht/donker instelbaar, lichte modus standaard.
+- Statusfallback van Spotify bij onzekere/idle speakerstate, alleen bij juiste actieve Spotify-uitgang.
+- Cache-busting statuspolls en korte snelle polling na acties.
+- Voortgang en duur, tikken om te spoelen indien ondersteund.
+- Shuffle, repeat, volumebalk en +/- (configureerbare standaardlimiet 60%).
+- Uitgebreide backendtests voor statusfallback, functietoewijzing en volumelimiet.
+
+## 0.1.0
+- Eerste Sony-compatibele afspeelscherm, cover, playlistselectie, vaste HA-entiteiten, server-side token.

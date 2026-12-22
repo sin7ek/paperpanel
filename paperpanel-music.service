@@ -1,0 +1,18 @@
+[Unit]
+Description=PaperPanel Music
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/paperpanel-music
+ExecStart=/usr/bin/python3 %h/paperpanel-music/paperpanel.py
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
