@@ -184,7 +184,7 @@ button:disabled .heartInner .heartLobe { background:#eee; }
 <form id="searchForm" style="display:none" onsubmit="runSearch();return false;">
 <input id="searchInput" type="text" maxlength="120" placeholder="Zoek muziek"><button type="submit">Zoek</button>
 </form>
-<table class="tabs"><tr><td><button id="catplaylists" type="button" onclick="category('playlists')">Playlists</button></td><td><button id="cattracks" type="button" onclick="category('tracks')">Nummers</button></td><td><button id="catartists" type="button" onclick="category('artists')">Artiesten</button></td><td><button id="catalbums" type="button" onclick="category('albums')">Albums</button></td></tr></table>
+<table class="tabs"><tr><td><button id="catplaylists" type="button" onclick="category('playlists')">Playlists</button></td><td><button id="cattracks" type="button" onclick="category('tracks')">Nummers</button></td><td><button id="catartists" type="button" onclick="category('artists')">Artiesten</button></td><td><button id="catalbums" type="button" onclick="category('albums')">Albums</button></td><td id="sourceTab"><button id="catsources" type="button" onclick="category('sources')">Meer</button></td></tr></table>
 <table id="viewBar"><tr><td style="width:35%"><button id="viewToggle" type="button" onclick="toggleView()">Lijst</button></td><td><select id="sortSelect" onchange="setSort(this.value)" title="Sortering"><option value="original">Spotify-volgorde</option><option value="az">A-Z</option><option value="za">Z-A</option><option value="fav">Favorieten eerst</option></select></td></tr></table>
 <div id="libraryMessage"></div>
 <div id="playlistList"></div>
@@ -200,13 +200,15 @@ button:disabled .heartInner .heartLobe { background:#eee; }
  <div id="alarmStep1">
   <label>Naam <input id="alarmName" type="text" maxlength="40"></label>
   <label>Tijd <input id="alarmTime" type="text" maxlength="5" value="07:00"></label>
-  <div class="alarmDays"><label><input id="day0" type="checkbox">Ma</label><label><input id="day1" type="checkbox">Di</label><label><input id="day2" type="checkbox">Wo</label><label><input id="day3" type="checkbox">Do</label><label><input id="day4" type="checkbox">Vr</label><label><input id="day5" type="checkbox">Za</label><label><input id="day6" type="checkbox">Zo</label></div>
+  <label><input id="alarmRepeat" type="checkbox" onchange="alarmRepeatChanged()"> Herhalen op weekdagen (uit = eenmalig)</label>
+  <div id="alarmDateBox"><label>Datum <input id="alarmDate" type="text" maxlength="10" placeholder="JJJJ-MM-DD"></label><button type="button" onclick="el('alarmDate').value=alarmData.today">Vandaag</button> <button type="button" onclick="el('alarmDate').value=alarmData.tomorrow">Morgen</button></div>
+  <div id="alarmDays" class="alarmDays"><label><input id="day0" type="checkbox">Ma</label><label><input id="day1" type="checkbox">Di</label><label><input id="day2" type="checkbox">Wo</label><label><input id="day3" type="checkbox">Do</label><label><input id="day4" type="checkbox">Vr</label><label><input id="day5" type="checkbox">Za</label><label><input id="day6" type="checkbox">Zo</label></div>
   <label><input id="alarmEnabled" type="checkbox"> Wekker aan</label>
   <button type="button" onclick="alarmStep(2)">Volgende</button> <button type="button" onclick="loadAlarms()">Annuleren</button>
  </div>
  <div id="alarmStep2" style="display:none">
   <label>Muziek <select id="alarmTarget" onchange="alarmInvalidate()"></select></label>
-  <button type="button" id="defaultAlarmButton" onclick="setDefaultAlarm()">Maak gekozen playlist standaard</button>
+  <button type="button" id="defaultAlarmButton" onclick="setDefaultAlarm()">Maak gekozen bron standaard</button> <button type="button" onclick="clearDefaultAlarm()">Wis standaard</button>
   <table class="alarmSettings"><tr><td><label>Volume %<input id="alarmVolume" type="text" maxlength="3"></label></td><td><label>Opbouw min<input id="alarmRamp" type="text" maxlength="2"></label></td></tr><tr><td><label>Duur min<input id="alarmDuration" type="text" maxlength="3"></label></td><td><label>Snooze min<input id="alarmSnooze" type="text" maxlength="3"></label></td></tr></table>
   <button type="button" onclick="alarmStep(1)">Terug</button> <button type="button" class="black" onclick="previewAlarm()">Controleer</button>
  </div>
@@ -472,7 +474,7 @@ function setPage(page){
 function togglePage(){setPage(visiblePage==='now'?'list':'now');}
 function changeMode(mode){
  if(mode==='search')refreshConfig();
- if(listMode===mode)return;listMode=mode;loadPreferences();libraryGeneration++;listBusy=false;listPage=0;searchOffset=0;searchHasNext=false;listItems=[];latestViewport='';fit();
+ if(listMode===mode)return;listMode=mode;if(mode==='search'&&listCategory==='sources')listCategory='playlists';loadPreferences();libraryGeneration++;listBusy=false;listPage=0;searchOffset=0;searchHasNext=false;listItems=[];latestViewport='';fit();
  if(mode==='library')loadLibrary(false);else{txt(el('libraryMessage'),'Kies een categorie en zoek.');renderList();}
 }
 function category(cat){
@@ -518,7 +520,7 @@ function renderList(){
  var host=el('playlistList'),p=sortedItems(listItems,sortMode),count=Math.max(1,Math.ceil(p.length/pageSize)),table,row,cell,b,img,span,i,j,k,heart;
  txt(el('viewToggle'),viewMode==='tiles'?'Lijst':'Tegels');el('sortSelect').value=sortMode;show(el('searchForm'),listMode==='search');el('refreshLibrary').style.visibility=listMode==='library'?'visible':'hidden';
  el('libraryMode').className=listMode==='library'?'black':'';el('searchMode').className=listMode==='search'?'black':'';
- var cats=['playlists','tracks','artists','albums'];for(i=0;i<cats.length;i++)el('cat'+cats[i]).className=listCategory===cats[i]?'black':'';
+ el('sourceTab').style.display=listMode==='library'?'':'none';var cats=['playlists','tracks','artists','albums','sources'];for(i=0;i<cats.length;i++)el('cat'+cats[i]).className=listCategory===cats[i]?'black':'';
  listPage=Math.max(0,Math.min(listPage,count-1));while(host.firstChild)host.removeChild(host.firstChild);
  if(!p.length){span=document.createElement('p');txt(span,listBusy?'Even wachten...':listMode==='library'?'Geen items.':'');host.appendChild(span);}
  else if(viewMode==='list'){
@@ -529,7 +531,7 @@ function renderList(){
   b=document.createElement('button');b.type='button';b.className='listPlay';b.disabled=!p[i].playable;b.onclick=(function(target){return function(){command('media',null,null,target);};})(p[i].uri);
   if(p[i].cover){img=document.createElement('img');img.src=scoped(p[i].cover);img.alt='';b.appendChild(img);}else{span=document.createElement('span');span.className='placeholder';txt(span,'M');b.appendChild(span);}
   span=document.createElement('span');span.className='listName';txt(span,p[i].title+(p[i].subtitle?' - '+p[i].subtitle:''));b.appendChild(span);cell.appendChild(b);
-  if(cfg&&cfg.spotify_linked){cell=document.createElement('td');cell.style.width='16%';row.appendChild(cell);heart=document.createElement('button');heart.type='button';heart.className='listLike';renderFavorite(heart,!!p[i].favorite);heart.onclick=(function(item,button){return function(){if(button.disabled)return;button.disabled=true;setFavorite(item.uri,!item.favorite,function(err,saved){button.disabled=false;if(!err){item.favorite=saved;renderFavorite(button,saved);}});};})(p[i],heart);cell.appendChild(heart);}
+  if(cfg&&cfg.spotify_linked&&p[i].kind!=='source'){cell=document.createElement('td');cell.style.width='16%';row.appendChild(cell);heart=document.createElement('button');heart.type='button';heart.className='listLike';renderFavorite(heart,!!p[i].favorite);heart.onclick=(function(item,button){return function(){if(button.disabled)return;button.disabled=true;setFavorite(item.uri,!item.favorite,function(err,saved){button.disabled=false;if(!err){item.favorite=saved;renderFavorite(button,saved);}});};})(p[i],heart);cell.appendChild(heart);}
  }
  host.appendChild(table);
  }
@@ -538,7 +540,7 @@ function renderList(){
  b=document.createElement('button');b.type='button';b.className='tile';b.disabled=!p[k].playable;b.onclick=(function(target){return function(){command('media',null,null,target);};})(p[k].uri);
  if(p[k].cover){img=document.createElement('img');img.src=scoped(p[k].cover);img.alt='';img.style.width=tileSize+'px';img.style.height=tileSize+'px';b.appendChild(img);}else{span=document.createElement('span');span.className='placeholder';span.style.width=tileSize+'px';span.style.height=tileSize+'px';span.style.lineHeight=tileSize+'px';txt(span,'\u266b');b.appendChild(span);}
  span=document.createElement('span');span.className='tilelabel';txt(span,p[k].title+(p[k].subtitle?' — '+p[k].subtitle:''));b.appendChild(span);cell.appendChild(b);
- if(cfg&&cfg.spotify_linked){heart=document.createElement('button');heart.type='button';heart.className='heart';renderFavorite(heart,!!p[k].favorite);
+ if(cfg&&cfg.spotify_linked&&p[k].kind!=='source'){heart=document.createElement('button');heart.type='button';heart.className='heart';renderFavorite(heart,!!p[k].favorite);
  heart.onclick=(function(item,button){return function(){if(button.disabled)return;button.disabled=true;setFavorite(item.uri,!item.favorite,function(err,saved){button.disabled=false;if(!err){item.favorite=saved;renderFavorite(button,saved);}});};})(p[k],heart);cell.appendChild(heart);}
  }}host.appendChild(table);}
  var hasPrev=listPage>0||(listMode==='search'&&searchOffset>0),hasNext=listPage<count-1||(listMode==='search'&&searchHasNext);
@@ -597,7 +599,7 @@ function renderAlarms(){
   var del=document.createElement('button');del.type='button';txt(del,'Wis');del.onclick=(function(item){return function(){if(window.confirm('Wekker verwijderen?'))alarmRequest('delete',item.id,null,function(err){if(err)txt(el('message'),err);else loadAlarms();});};})(a[i]);row.appendChild(del);
   live=false;for(j=0;j<active.length;j++)if(active[j].id===a[i].id)live=true;
   if(live){var snooze=document.createElement('button');snooze.type='button';txt(snooze,'Snooze '+a[i].snooze+'m');snooze.onclick=(function(item){return function(){alarmRequest('snooze',item.id,null,function(err){if(err)txt(el('message'),err);else loadAlarms();});};})(a[i]);row.appendChild(snooze);var stop=document.createElement('button');stop.type='button';txt(stop,'Stop');stop.onclick=(function(item){return function(){alarmRequest('stop',item.id,null,function(err){if(err)txt(el('message'),err);else loadAlarms();});};})(a[i]);row.appendChild(stop);}
-  detail=document.createElement('div');detail.className='alarmDetail';txt(detail,(a[i].result||((a[i].warnings||[])[0])||('Volume '+a[i].volume+'% · '+a[i].ramp+' min opbouw')));row.appendChild(detail);host.appendChild(row);
+  detail=document.createElement('div');detail.className='alarmDetail';txt(detail,(a[i].repeat===false?a[i].date+' · Eenmalig · ':'Herhaald · ')+(a[i].result||((a[i].warnings||[])[0])||('Volume '+a[i].volume+'% · '+a[i].ramp+' min opbouw')));row.appendChild(detail);host.appendChild(row);
  }
  show(el('alarmPager'),pages>1);txt(el('alarmPageNumber'),(alarmPageIndex+1)+' / '+pages);
 }
@@ -607,10 +609,11 @@ function alarmStep(step){
  txt(el('message'),'');
  if(step===2)loadAlarmPlaylists();
 }
+function alarmRepeatChanged(){show(el('alarmDays'),el('alarmRepeat').checked);show(el('alarmDateBox'),!el('alarmRepeat').checked);alarmInvalidate();}
 function editAlarm(item){
  if(!alarmData)return;alarmEditing=item||null;show(el('alarmList'),false);show(el('alarmPager'),false);show(el('newAlarm'),false);show(el('alarmForm'),true);
  el('alarmName').value=item?item.name:'Wekker';el('alarmTime').value=item?item.time:'07:00';
- el('alarmEnabled').checked=item?item.enabled:true;
+ el('alarmEnabled').checked=item?item.enabled:true;el('alarmRepeat').checked=item?item.repeat!==false:false;el('alarmDate').value=item&&item.date?item.date:alarmData.tomorrow;alarmRepeatChanged();
  for(var i=0;i<7;i++){var yes=!item?i<5:false;if(item)for(var j=0;j<item.days.length;j++)if(item.days[j]===i)yes=true;el('day'+i).checked=yes;}
  el('alarmVolume').value=item?item.volume:Math.min(20,alarmData.max_volume);el('alarmRamp').value=item?item.ramp:10;el('alarmDuration').value=item?item.duration:30;el('alarmSnooze').value=item?item.snooze:10;
  alarmPlaylistItems=[];el('alarmTarget')._loaded=false;el('alarmTarget')._selected=item?item.target:'default';alarmStep(1);
@@ -620,25 +623,30 @@ function loadAlarmPlaylists(){
  var fill=function(items){
   while(sel.firstChild)sel.removeChild(sel.firstChild);
   function opt(id,label){var o=document.createElement('option');o.value=id;txt(o,label);sel.appendChild(o);}
-  opt('default','Standaard wekkerplaylist'+(alarmData.default_target?'':' (nog instellen)'));opt('resume','Laatste muziek');
+  opt('default','Standaard wekkermuziek'+(alarmData.default_target?'':' (nog instellen)'));opt('resume','Laatste muziek');
   var found=selected==='default'||selected==='resume';for(var i=0;i<items.length;i++)if(items[i].playable&&items[i].kind==='playlist'){opt(items[i].uri,items[i].title);if(items[i].uri===selected)found=true;}
-  if(!found&&selected.indexOf('spotify:playlist:')===0)opt(selected,'Eerder gekozen playlist');sel.value=selected;sel._loaded=true;sel._selected=null;
+  var sources=alarmData.sources||[];for(var j=0;j<sources.length;j++){opt(sources[j].uri,sources[j].title+' ('+sources[j].subtitle+')');if(sources[j].uri===selected)found=true;}
+  if(!found&&(selected.indexOf('spotify:playlist:')===0||selected.indexOf('pp:source:')===0))opt(selected,'Eerder gekozen bron');sel.value=selected;sel._loaded=true;sel._selected=null;
  };
  if(alarmPlaylistItems.length){fill(alarmPlaylistItems);return;}
  fill([]);request('GET','/api/library?category=playlists',null,function(err,data){if(gen!==alarmGeneration||visiblePage!=='alarms')return;if(err){txt(el('message'),err);return;}alarmPlaylistItems=data.items||[];selected=sel.value||selected;fill(alarmPlaylistItems);});
 }
+function clearDefaultAlarm(){
+ if(!window.confirm('Standaard wekkermuziek wissen?'))return;
+ alarmRequest('default',null,null,function(err){if(err)txt(el('message'),err);else{alarmData.default_target=null;txt(el('message'),'Standaard gewist. Wekkers met standaardbron starten niet.');}});
+}
 function setDefaultAlarm(){
- var target=el('alarmTarget').value;if(target.indexOf('spotify:playlist:')!==0){txt(el('message'),'Kies eerst een playlist.');return;}
- alarmRequest('default',null,target,function(err){if(err)txt(el('message'),err);else {alarmData.default_target=target;el('alarmTarget').value='default';txt(el('message'),'Standaard wekkerplaylist opgeslagen.');}});
+ var target=el('alarmTarget').value;if(target.indexOf('spotify:playlist:')!==0&&target.indexOf('pp:source:')!==0){txt(el('message'),'Kies eerst een bron.');return;}
+ alarmRequest('default',null,target,function(err){if(err)txt(el('message'),err);else {alarmData.default_target=target;el('alarmTarget').value='default';txt(el('message'),'Standaard wekkermuziek opgeslagen.');}});
 }
 function readAlarm(){
- var days=[],i;for(i=0;i<7;i++)if(el('day'+i).checked)days.push(i);
+ var days=[],i,repeat=el('alarmRepeat').checked;for(i=0;i<7;i++)if(repeat&&el('day'+i).checked)days.push(i);
  function num(id){var v=el(id).value;return /^[0-9]+$/.test(v)?Number(v):null;}
- return {name:el('alarmName').value,time:el('alarmTime').value,days:days,target:el('alarmTarget').value,volume:num('alarmVolume'),ramp:num('alarmRamp'),duration:num('alarmDuration'),snooze:num('alarmSnooze'),enabled:el('alarmEnabled').checked};
+ return {name:el('alarmName').value,time:el('alarmTime').value,days:days,repeat:repeat,date:repeat?null:el('alarmDate').value,target:el('alarmTarget').value,volume:num('alarmVolume'),ramp:num('alarmRamp'),duration:num('alarmDuration'),snooze:num('alarmSnooze'),enabled:el('alarmEnabled').checked};
 }
 function previewAlarm(){
  if(alarmBusy)return;
- var data=readAlarm(),gen=alarmGeneration;alarmBusy=true;alarmRequest('preview',alarmEditing&&alarmEditing.id,data,function(err,result){alarmBusy=false;if(gen!==alarmGeneration||visiblePage!=='alarms')return;if(err){txt(el('message'),err);return;}alarmStep(3);alarmDraft=data;alarmConfirmedWarnings=result.warnings||[];txt(el('alarmConfirm'),data.time+' · '+data.name+' · '+data.volume+'% in '+data.ramp+' min');txt(el('alarmWarnings'),(result.warnings||[]).join(' / ')||'Geen andere wekkers in de buurt van dit tijdstip.');});
+ var data=readAlarm(),gen=alarmGeneration;alarmBusy=true;alarmRequest('preview',alarmEditing&&alarmEditing.id,data,function(err,result){alarmBusy=false;if(gen!==alarmGeneration||visiblePage!=='alarms')return;if(err){txt(el('message'),err);return;}alarmStep(3);alarmDraft=data;alarmConfirmedWarnings=result.warnings||[];txt(el('alarmConfirm'),(data.repeat?'Herhaald':data.date+' · Eenmalig')+' · '+data.time+' · '+data.name+' · '+data.volume+'% in '+data.ramp+' min');txt(el('alarmWarnings'),(result.warnings||[]).join(' / ')||'Geen andere wekkers in de buurt van dit tijdstip.');});
 }
 function saveAlarm(){
  if(!alarmDraft||alarmBusy)return;var gen=alarmGeneration;alarmBusy=true;

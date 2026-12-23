@@ -1,6 +1,6 @@
-# Quiet hours and alarms (Music 0.3.2 / Manager & HA integration 0.1.1)
+# Quiet hours and alarms (Music 0.3.3 / Manager & HA integration 0.1.2)
 
-This is the first alarm preview. Test a new alarm while awake and present in the
+This is an alarm preview. Test a new alarm while awake and present in the
 room. A missed alarm is deliberately skipped rather than caught up after a
 restart, loss of HA connectivity, or a long scheduling delay. PaperPanel is not
 a guaranteed replacement for an independent alarm clock. The NUC, HA, Spotify
@@ -55,8 +55,9 @@ local set operation accepts a complete JSON object under the normal NUC user.
 ## Alarm setup on the e-reader
 
 Choose your profile and speaker, then Wekker > Nieuwe wekker. Set name, time
-(HH:MM), weekdays and enabled state. On the next screen:
-- Pick a playlist from the profile's library. Use “Maak gekozen playlist standaard”
+(HH:MM), one-time date or repeating weekdays, and enabled state. New alarms
+default to one-time tomorrow; existing alarms stay recurring. On the next screen:
+- Pick a playlist or configured extra source from the profile's library. Use “Maak gekozen bron standaard”
   to save the default for this profile/speaker. Select the default option for an
   alarm that should use the current default.
 - Or choose Laatste muziek: resume if Spotify is paused on the confirmed speaker.
@@ -87,7 +88,7 @@ and snooze on that speaker/account.
 ## Safety guardrails and limitations
 
 - No alarm starts just because Music starts, and no missed alarms catch up.
-  Recurring alarm occurrences are claimed persistently ahead of HA playback
+  Alarm occurrences are claimed persistently ahead of HA playback
   calls; duplicate local wall-clock occurrences (DST fall-back) are rejected.
 - No unattended Spotify Connect source transfer. The intended Spotify output
   must already be selected/confirmed, and the speaker must report available
@@ -103,7 +104,12 @@ and snooze on that speaker/account.
   Profile and speaker configuration remains administrator-only.
 - Spotify and legacy E Ink browser hardware must be validated in real use;
   automated tests simulate speaker responses and clock.
-- Radio Browser, TuneIn-compatible presets and local ambient sounds are planned
-  media providers. They are not yet selectable in this release.
+- Radio Browser, TuneIn-compatible presets and local ambient sounds are experimental
+  alarm providers; see [media sources](MEDIA_SOURCES.md). Music Assistant is manual-only.
+- One-time alarms are disabled when finished, skipped, stopped, or missed; snooze
+  keeps the occurrence active until it ends. An enabled one-time alarm must be future-dated.
+- The first write after upgrade can migrate stored alarms to the new schema. Older
+  Music versions reject newer alarm/source records (fail closed). Back up private
+  alarms.json and schedule-settings.json before updating if rollback is needed.
 
 Never commit schedule-settings.json, alarms.json, config.json or token files.

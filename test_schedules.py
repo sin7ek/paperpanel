@@ -27,10 +27,11 @@ class FakeApp:
         self.source = "Room"
         self.fail_zero = False
         self.high_after_start = False
+        self.direct_marker = None
 
     def state(self, entity):
         if entity == self.c["player"]:
-            return {"state": "playing" if self.playing else "idle", "attributes": {"volume_level": self.level, "supported_features": 4}}
+            return {"state": "playing" if self.playing else "idle", "attributes": {"volume_level": self.level, "supported_features": 4, "media_content_id": self.direct_marker}}
         return {"state": "playing" if self.playing else "paused", "attributes": {"source": self.source}}
 
     def sources(self):
@@ -50,6 +51,10 @@ class FakeApp:
                 self.level = .5
         elif operation == "media_pause":
             self.playing = False
+
+    def play_extra(self, item, unattended=False):
+        self.direct_marker = item["content_id"]
+        self.call("play_media", self.c["player"], media_content_id=item["content_id"])
 
     def confirm_zero(self):
         if self.level != 0:
@@ -87,6 +92,110 @@ class ScheduleTests(unittest.TestCase):
     def at(self, hour, minute, second=0):
         self.now = datetime(2026, 12, 23, hour-1 if hour else 23, minute, second, tzinfo=timezone.utc)
         self.scheduler.tick(self.now)
+
+    def test_legacy_alarm_stays_recurring_and_load_does_not_rewrite(self):
+        old = dict(fields(), id="1"*32, profile="default", speaker="default", created=1)
+        pp.write_private_json(self.scheduler.path, {"alarms":[old],"claims":{},"results":{},"defaults":{}})
+        before = self.scheduler.path.read_bytes()
+        alarm = self.scheduler.load()["alarms"][0]
+        self.assertTrue(alarm["repeat"])
+        self.assertIsNone(alarm["date"])
+        self.assertEqual(self.scheduler.path.read_bytes(), before)
+
+    def test_once_on_date_snooze_and_terminal_disable(self):
+        alarm = self.add(self.a, repeat=False, date="2026-12-23", days=[])
+        self.at(7,0)
+        self.assertTrue(self.a.playing)
+        self.assertTrue(self.scheduler.load()["alarms"][0]["enabled"])
+        self.scheduler.alarm_control(self.a, alarm["id"], "snooze")
+        self.assertTrue(self.scheduler.load()["alarms"][0]["enabled"])
+        self.now += timedelta(minutes=10)
+        self.scheduler.process_snoozes(self.now)
+        self.assertTrue(self.a.playing)
+        self.scheduler.alarm_control(self.a, alarm["id"], "stop")
+        self.assertFalse(self.scheduler.load()["alarms"][0]["enabled"])
+        self.now += timedelta(days=1,minutes=-10)
+        self.scheduler.last_tick = self.now - timedelta(seconds=2)
+        self.scheduler.tick(self.now)
+        self.assertEqual(sum(call[0]=="play_media" for call in self.a.calls),2)
+
+    def test_once_expired_after_restart_and_no_other_date_conflict(self):
+        one = self.add(self.a, repeat=False, date="2026-12-24", days=[])
+        other = self.add(self.b, repeat=False, date="2026-12-23", days=[])
+        self.assertEqual(pp.conflict_offsets(one, other), [])
+        self.at(7,0)
+        self.assertFalse(self.a.calls)
+        self.assertTrue(self.b.playing)
+        self.now += timedelta(days=1,minutes=1)
+        self.scheduler.active.clear()
+        self.scheduler.tick(self.now)
+        self.assertFalse(self.scheduler.load()["alarms"][0]["enabled"])
+        self.assertFalse(self.a.calls)
+
+    def test_once_quiet_rejected_or_expired(self):
+        one = self.add(self.a, repeat=False, date="2026-12-23", days=[], time="23:00")
+        self.now = datetime(2026,12,23,21,59,58,tzinfo=timezone.utc)
+        self.scheduler.last_tick = self.now
+        self.now += timedelta(seconds=2)
+        self.scheduler.tick(self.now)
+        self.assertFalse(self.a.calls)
+        self.assertFalse(self.scheduler.load()["alarms"][0]["enabled"])
+        with self.assertRaises(pp.Failure):
+            self.add(self.a, repeat=False, date="2026-12-22",days=[])
+
+    def test_sources_require_admin_curated_profile_and_speaker(self):
+        source = {"id":"radio", "title":"Test Radio", "kind":"radio",
+                  "content_id":"media-source://radio_browser/963ccae5-0601-11e8-ae97-52543be04c81",
+                  "profiles":["default"], "speakers":[PLAYER]}
+        self.rules = pp.schedule_settings(self.profiles, {"sources":[source]})
+        self.assertEqual(self.scheduler.source_items(self.a)[0]["uri"],"pp:source:radio")
+        self.assertEqual(self.scheduler.source_items(self.b),[])
+        with self.assertRaises(pp.Failure):
+            self.add(self.b, target="pp:source:radio")
+        self.scheduler.edit(self.a, {"action":"default","target":"pp:source:radio"})
+        self.assertEqual(self.scheduler.list_for(self.a)["default_target"],"pp:source:radio")
+        with self.assertRaises(pp.Failure):
+            pp.schedule_settings(self.profiles, {"sources":[dict(source,content_id="http://example.test/stream")]})
+
+    def test_direct_alarm_zero_volume_and_source_change(self):
+        source = {"id":"rain", "title":"Rain", "kind":"local",
+                  "content_id":"media-source://media_source/local/rain.wav",
+                  "profiles":["default"], "speakers":[PLAYER]}
+        self.rules = pp.schedule_settings(self.profiles, {"sources":[source]})
+        self.add(self.a,target="pp:source:rain")
+        self.at(7,0)
+        self.assertEqual(self.a.calls[0],("volume_set",PLAYER,{"volume_level":0}))
+        self.assertEqual(self.a.calls[1][1],PLAYER)
+        self.now += timedelta(minutes=5)
+        self.scheduler.advance(self.now)
+        self.assertEqual(self.a.level,.1)
+        self.a.direct_marker = "different content"
+        self.now += timedelta(minutes=1)
+        self.scheduler.advance(self.now)
+        self.assertEqual(self.a.level,.1)
+        self.assertFalse(self.scheduler.active)
+
+    def test_direct_alarm_quiet_no_start(self):
+        source = {"id":"rain", "title":"Rain", "kind":"local",
+                  "content_id":"media-source://media_source/local/rain.wav",
+                  "profiles":["default"], "speakers":[PLAYER]}
+        self.rules = pp.schedule_settings(self.profiles, {"sources":[source]})
+        self.add(self.a,target="pp:source:rain",time="23:00")
+        self.now = datetime(2026,12,23,21,59,58,tzinfo=timezone.utc)
+        self.scheduler.last_tick = self.now
+        self.now += timedelta(seconds=2)
+        self.scheduler.tick(self.now)
+        self.assertFalse(self.a.calls)
+
+    def test_profile_admin_does_not_export_pin_and_keeps_profiles(self):
+        config = {"player":PLAYER,"spotify_player":S1,"spotify_source":"Room","max_volume":1}
+        with patch.object(pp,"CONFIG",self.path/"config.json"), patch.object(pp,"SCHEDULE_FILE",self.path/"schedule.json"), patch.object(pp,"ALARMS_FILE",self.path/"alarms.json"):
+            created = pp.admin_profiles(config, {"action":"add_profile","profile":"two","name":"Two","player":PLAYER,"spotify_player":S2,"spotify_source":"Room","max_volume":60,"pin":"1234"})
+            self.assertTrue(created["profiles"][1]["pin"])
+            self.assertNotIn("pin_hash", str(created))
+            self.assertNotIn("1234", str(created))
+            pp.admin_profiles(config, {"action":"edit_profile","profile":"default","name":"One","max_volume":45,"pin":"","remove_pin":False})
+            self.assertEqual(pp.profile_configs(config)["two"]["max_volume"],.6)
 
     def test_quiet_default_and_opt_in_speaker(self):
         night = datetime(2026, 12, 23, 1, tzinfo=timezone.utc)

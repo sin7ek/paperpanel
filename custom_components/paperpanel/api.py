@@ -63,3 +63,12 @@ class ManagerClient:
         if not isinstance(data, dict) or set(data) != {"settings", "profiles", "speakers"}:
             raise ManagerError("Incompatible scheduler response")
         return data
+
+    async def profiles(self, settings=None):
+        if settings is None:
+            data = await self.request("GET", "/v1/profiles")
+        else:
+            data = await self.request("POST", "/v1/profiles", json=settings)
+        if not isinstance(data, dict) or set(data) != {"profiles"}:
+            raise ManagerError("Incompatible profile response")
+        return data

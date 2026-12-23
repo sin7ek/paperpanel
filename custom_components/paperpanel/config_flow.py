@@ -3,7 +3,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
+from homeassistant.helpers.selector import (TextSelector, TextSelectorConfig, TextSelectorType, SelectSelector, SelectSelectorConfig, EntitySelector, EntitySelectorConfig)
 from .api import ManagerClient, ManagerError
 from .const import DOMAIN
 
@@ -50,7 +50,7 @@ class ScheduleOptions(config_entries.OptionsFlow):
             self.info = await self.client.schedules()
         except ManagerError:
             return self.async_abort(reason="scheduler_unavailable")
-        return self.async_show_menu(step_id="init", menu_options=["profile", "speaker", "timezone"])
+        return self.async_show_menu(step_id="init", menu_options=["profile", "speaker", "timezone", "source_add", "source_remove", "accounts"])
 
     async def async_step_profile(self, user_input=None):
         choices = {p["id"]: p["name"] for p in self.info["profiles"]}
@@ -129,4 +129,131 @@ class ScheduleOptions(config_entries.OptionsFlow):
                 return self.async_create_entry(title="", data={})
         return self.async_show_form(step_id="timezone", errors=errors, data_schema=vol.Schema({
             vol.Required("timezone", default=settings["timezone"]): str,
+        }))
+
+    @staticmethod
+    def multi(choices):
+        return SelectSelector(SelectSelectorConfig(options=[{"value": value, "label": label} for value, label in choices.items()], multiple=True))
+
+    async def async_step_source_add(self, user_input=None):
+        errors = {}
+        settings = self.info["settings"]
+        sources = settings.get("sources", [])
+        if user_input is not None:
+            try:
+                await self.client.schedules({**settings, "sources": sources + [user_input]})
+            except ManagerError:
+                errors["base"] = "invalid_source"
+            else:
+                return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="source_add", errors=errors, data_schema=vol.Schema({
+            vol.Required("id"): str,
+            vol.Required("title"): str,
+            vol.Required("kind", default="radio"): vol.In({"radio": "Radio Browser", "preset": "WiiM / Audio Pro preset (TuneIn)", "local": "Local HA media / ambient", "assistant": "Music Assistant / Navidrome"}),
+            vol.Required("content_id"): str,
+            vol.Required("profiles"): self.multi({p["id"]: p["name"] for p in self.info["profiles"]}),
+            vol.Required("speakers"): self.multi(dict(self.info["speakers"])),
+        }))
+
+    async def async_step_source_remove(self, user_input=None):
+        errors = {}
+        settings = self.info["settings"]
+        sources = settings.get("sources", [])
+        if not sources:
+            return self.async_abort(reason="no_sources")
+        if user_input is not None:
+            try:
+                await self.client.schedules({**settings, "sources": [x for x in sources if x["id"] != user_input["source"]]})
+            except ManagerError:
+                errors["base"] = "invalid_source"
+            else:
+                return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="source_remove", errors=errors, data_schema=vol.Schema({
+            vol.Required("source"): vol.In({x["id"]: x["title"] for x in sources}),
+        }))
+
+    async def async_step_accounts(self, user_input=None):
+        try:
+            self.accounts = (await self.client.profiles())["profiles"]
+        except ManagerError:
+            return self.async_abort(reason="profile_manager_unavailable")
+        return self.async_show_menu(step_id="accounts", menu_options=["account_edit", "account_add", "output_add", "output_remove"])
+
+    async def async_step_account_edit(self, user_input=None):
+        if user_input is not None:
+            self.account = next(p for p in self.accounts if p["id"] == user_input["profile"])
+            return await self.async_step_account_edit_settings()
+        return self.async_show_form(step_id="account_edit", data_schema=vol.Schema({
+            vol.Required("profile"): vol.In({p["id"]: p["name"] for p in self.accounts}),
+        }))
+
+    async def async_step_account_edit_settings(self, user_input=None):
+        errors = {}
+        p = self.account
+        if user_input is not None:
+            try:
+                await self.client.profiles({"action": "edit_profile", "profile": p["id"], "pin": "", "remove_pin": False, **user_input})
+            except ManagerError:
+                errors["base"] = "invalid_profile"
+            else:
+                return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="account_edit_settings", errors=errors, data_schema=vol.Schema({
+            vol.Required("name", default=p["name"]): str,
+            vol.Required("max_volume", default=p["max_volume"]): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+            vol.Optional("pin"): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Required("remove_pin", default=False): bool,
+        }))
+
+    async def async_step_account_add(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            try:
+                await self.client.profiles({"action": "add_profile", "pin": "", **user_input})
+            except ManagerError:
+                errors["base"] = "invalid_profile"
+            else:
+                return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="account_add", errors=errors, data_schema=vol.Schema({
+            vol.Required("profile"): str,
+            vol.Required("name"): str,
+            vol.Required("spotify_player"): EntitySelector(EntitySelectorConfig(domain="media_player")),
+            vol.Required("player"): EntitySelector(EntitySelectorConfig(domain="media_player")),
+            vol.Required("spotify_source"): str,
+            vol.Required("max_volume", default=100): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+            vol.Optional("pin"): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+        }))
+
+    async def async_step_output_add(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            try:
+                await self.client.profiles({"action": "add_speaker", **user_input})
+            except ManagerError:
+                errors["base"] = "invalid_profile"
+            else:
+                return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="output_add", errors=errors, data_schema=vol.Schema({
+            vol.Required("profile"): vol.In({p["id"]: p["name"] for p in self.accounts}),
+            vol.Required("id"): str,
+            vol.Required("name"): str,
+            vol.Required("player"): EntitySelector(EntitySelectorConfig(domain="media_player")),
+            vol.Required("spotify_source"): str,
+        }))
+
+    async def async_step_output_remove(self, user_input=None):
+        choices = {p["id"] + "/" + speaker["id"]: p["name"] + " / " + speaker["name"]
+                   for p in self.accounts for speaker in p["speakers"] if speaker["id"] != "default"}
+        if not choices:
+            return self.async_abort(reason="no_outputs")
+        errors = {}
+        if user_input is not None:
+            profile, speaker = user_input["output"].split("/", 1)
+            try:
+                await self.client.profiles({"action": "remove_speaker", "profile": profile, "id": speaker})
+            except ManagerError:
+                errors["base"] = "invalid_profile"
+            else:
+                return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="output_remove", errors=errors, data_schema=vol.Schema({
+            vol.Required("output"): vol.In(choices),
         }))

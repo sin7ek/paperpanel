@@ -1,5 +1,12 @@
 # Changelog
 
+## Music 0.3.3 / Manager & HA 0.1.2
+- Eenmalige datumwekker of herhaling per weekdag; verlopen/gemiste eenmalige wekkers gaan uit, ook bij herstart. Bestaande weekdagwekkers blijven herhaald.
+- Bibliotheek “Meer”: beheer geselecteerde Radio Browser-zenders, WiiM/TuneIn-presets, lokale audio en geselecteerde Music Assistant/Navidrome-playlists per profiel en fysieke speaker.
+- Radio/preset/lokale audio als proefwekkerbron met nulvolume-, afspeelstatus- en broncontrole; MA alleen handmatig (nog geen alarm). Offline generator voor regen, oceaan en bos.
+- HA-opties: profielen toevoegen, naam/PIN/volumelimiet wijzigen, extra speakers toevoegen/verwijderen en bronnen beheren. Na profielwijziging Music handmatig herstarten. Spotify Web API OAuth blijft lokaal.
+- Geen automatisch afspelen bij installatie. Manager en HACS-integratie moeten eenmalig afzonderlijk worden bijgewerkt.
+
 ## Music 0.3.2 / Manager & HA 0.1.1 (alarm preview)
 - Wekker per profiel en fysieke speaker met meerdere weekdagen, volumeopbouw, duur, snooze en standaardplaylist.
 - Conflictmelding en voorrang voor eerste opbouw/snooze; gecontroleerde overdracht daarna.

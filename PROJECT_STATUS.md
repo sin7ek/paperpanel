@@ -1,24 +1,34 @@
 # Project Status
 
-## Music v0.3.2
+## Music v0.3.3
+- Dependency-free legacy-browser front end and optional systemd user service.
+- Spotify via Home Assistant, direct Spotify search/favorites, list/grid views,
+  profile selection, per-profile allowed speakers and optional PINs.
+- Alarm calendar: dated one-off or repeating weekdays, storage migration without
+  changing existing repeating alarms, quiet hours, overlap warnings, reservation,
+  configurable volume ramp/duration/snooze. No missed-event catch-up.
+- Curated extra sources (Radio Browser, device presets, local audio, selected MA
+  playlists including Navidrome). Radio/preset/local alarms require physical
+  speaker feedback; MA manual playback only. Offline ambient generator.
+- Tested on Sony E Ink: previous basic Spotify playback, search, sorting and themes.
+  New alarm/source/HA options require live validation; do not test while asleep.
 
-The Python music server, dependency-free legacy-browser front end and optional systemd user service live at the repository root. Spotify via Home Assistant, direct Spotify search and favorites, list/grid views, profile selection, per-profile allowed speakers and optional PINs.
-
-Validated on a Sony legacy E Ink browser: basic playback, Spotify search, library sorting, themes and graphical controls. Multi-account OAuth, profile PINs and alternate speaker playback have automated test coverage but need further real-world validation.
-
-## Manager / HA integration v0.1.1 preview
-
-- Separate authenticated TLS agent and source IP restriction; HA config flow and a device with lifecycle buttons, status/version sensors and Music update entity.
-- Stable release metadata and pinned SHA-256 asset digest, small allowlisted ZIP, version/compile checks, previous-code backup and recovery. No system-wide updates or shell execution.
-- Tests use temporary directories, real local TLS, and simulated systemd/release operations; the HA integration still needs validation in a live Home Assistant instance and first real GitHub release install.
-- See docs/SETUP_MANAGER.md and docs/SCHEDULES.md. Music alarms, opt-in speaker protection and quiet-hours settings are implemented; live hardware validation remains required.
+## Manager / HA integration v0.1.2
+- Separate authenticated TLS agent and source IP restriction; HA lifecycle,
+  status/version sensors and Music update entity.
+- Stable release metadata and pinned SHA-256 asset digest, small allowlisted ZIP,
+  version/compile checks, previous-code backup and recovery. No system-wide
+  updates or shell execution.
+- HA options manage quiet hours, protected speakers, profiles, names, PINs, volume
+  limits and curated sources. Restart Music manually after profile changes.
+- Local tests cover scheduler, authorization, settings, TLS client and updater.
+  Existing user deployment confirmed prior manager/integration, new options
+  still require a live HA check.
 
 ## Next
-
-- Validate on live NUC and HA; release an end-to-end tested Music update.
-- Manage profiles, optional PINs, default speaker and permitted speaker list via HA.
-- Discover/select HA media players; individual volume limits and assisted Spotify authorization.
-- Manager upgrade strategy and enhanced sanitized diagnostics.
-- Music Assistant and selected Navidrome playlists.
-- Radio Browser, TuneIn-compatible WiiM presets and local rights-cleared/locally generated ambient soundscapes as alarm and playback sources.
+- Validate one-time alarm, radio/preset/local and MA speaker routing on actual NUC.
+- Improve HA management UX: dedicated authenticated panel; optionally HA OS app
+  with ingress, retaining integration for native entities. Confirm HA installation.
+- Manager self-updates and rollback strategy; assisted Spotify OAuth; richer source
+  browsing/search and automatic Radio Browser/MA discovery.
 - Hardware buttons, more compatible readers, reconnect/suspend behavior and device-specific layout.

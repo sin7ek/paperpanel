@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PaperPanel Music 0.3.2 — dependency-free LAN music controller."""
+"""PaperPanel Music 0.3.3 — dependency-free LAN music controller."""
 import argparse
 import getpass
 import hashlib
@@ -27,7 +27,7 @@ from spotify_api import SpotifyFailure, login, uri
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.json"
 HA_TOKEN = ROOT / ".ha-token"
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 PLAYLIST_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 PROFILE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 ENTITY = re.compile(r"^media_player\.[a-z0-9_]+$")
@@ -99,11 +99,16 @@ def profile_configs(c):
         if not isinstance(player, str) or not ENTITY.fullmatch(player) or not isinstance(source, str) or not source.strip():
             raise Failure("Ongeldige speaker of Spotify-uitgang voor profiel " + key)
         pc = dict(c, profile_id=key, profile_name=name.strip(), spotify_player=entity,
-                  player=player, spotify_source=source, playlists=[], pin_hash=raw.get("pin_hash"), extra_speakers=raw.get("speakers", []))
+                  player=player, spotify_source=source, playlists=[], pin_hash=raw.get("pin_hash"), extra_speakers=raw.get("speakers", []), max_volume=raw.get("max_volume", c.get("max_volume", 1)))
         profiles[key] = pc
         names.add(name.casefold())
         entities.add(entity)
     for pc in profiles.values():
+        level = pc.get("max_volume", 1)
+        if type(level) not in (int, float) or not math.isfinite(level) or not 0 <= level <= 1:
+            raise Failure("Profiellimiet moet tussen 0 en 100% liggen.")
+        if not isinstance(pc["profile_name"], str) or not pc["profile_name"].strip() or len(pc["profile_name"]) > 40:
+            raise Failure("Ongeldige profielnaam.")
         outputs(pc)
         pin=pc.get("pin_hash")
         if pin is not None and (not isinstance(pin,str) or not re.fullmatch(r"[a-f0-9]{32}:[a-f0-9]{64}",pin)):
@@ -139,6 +144,74 @@ def pin_matches(pin, saved):
     if not saved: return True
     try: return hmac.compare_digest(make_pin(pin,saved.split(":")[0]),saved)
     except (Failure,ValueError): return False
+
+
+def admin_profiles(c, action=None):
+    """Fixed administrator operations; do not expose credentials or PIN hashes."""
+    profiles = profile_configs(c)
+    if action is not None:
+        if not isinstance(action, dict):
+            raise Failure("Ongeldige profielactie.")
+        op, pid = action.get("action"), action.get("profile")
+        if not isinstance(pid, str) or not PROFILE_ID.fullmatch(pid):
+            raise Failure("Ongeldig profiel.")
+        if op == "add_profile":
+            if set(action) != {"action", "profile", "name", "spotify_player", "player", "spotify_source", "max_volume", "pin"} or pid in profiles:
+                raise Failure("Ongeldig nieuw profiel.")
+            raw = {"id": pid, **{k: action[k] for k in ("name", "spotify_player", "player", "spotify_source")}}
+            c.setdefault("profiles", []).append(raw)
+            raw["max_volume"] = admin_volume(action["max_volume"])
+            if action["pin"]:
+                raw["pin_hash"] = make_pin(action["pin"])
+        else:
+            if pid not in profiles:
+                raise Failure("Onbekend profiel.")
+            raw = c if pid == "default" else next(x for x in c["profiles"] if x["id"] == pid)
+            if op == "edit_profile":
+                if set(action) != {"action", "profile", "name", "max_volume", "pin", "remove_pin"} or type(action["remove_pin"]) is not bool or not isinstance(action["pin"], str):
+                    raise Failure("Ongeldige profielinstellingen.")
+                name_key, pin_key = ("default_profile_name", "default_pin_hash") if pid == "default" else ("name", "pin_hash")
+                raw[name_key] = action["name"]
+                if pid == "default":
+                    for extra in c.get("profiles", []):
+                        extra.setdefault("max_volume", c.get("max_volume", 1))
+                raw["max_volume"] = admin_volume(action["max_volume"])
+                if action["pin"] and action["remove_pin"]:
+                    raise Failure("Kies nieuwe pincode of verwijderen.")
+                if action["pin"]:
+                    raw[pin_key] = make_pin(action["pin"])
+                elif action["remove_pin"]:
+                    raw.pop(pin_key, None)
+            elif op == "add_speaker":
+                if set(action) != {"action", "profile", "id", "name", "player", "spotify_source"}:
+                    raise Failure("Ongeldige speaker.")
+                key = "default_speakers" if pid == "default" else "speakers"
+                raw.setdefault(key, []).append({k: action[k] for k in ("id", "name", "player", "spotify_source")})
+            elif op == "remove_speaker":
+                if set(action) != {"action", "profile", "id"} or action["id"] == "default" or action["id"] not in outputs(profiles[pid]):
+                    raise Failure("Onbekende of vaste speaker.")
+                store = private_json(ALARMS_FILE, {"alarms": [], "defaults": {}})
+                if any(a["profile"] == pid and a["speaker"] == action["id"] for a in store["alarms"]) or pid + "/" + action["id"] in store["defaults"]:
+                    raise Failure("Verwijder eerst wekkers en standaardbron voor deze speaker.")
+                key = "default_speakers" if pid == "default" else "speakers"
+                raw[key] = [x for x in raw.get(key, []) if x["id"] != action["id"]]
+            else:
+                raise Failure("Onbekende profielactie.")
+        profiles = profile_configs(c)
+        schedule_settings(profiles)  # Do not invalidate an existing override, protection or source rule.
+        write_private_json(CONFIG, c)
+    return {"profiles": [
+        {"id": pid, "name": pc["profile_name"], "pin": bool(pc.get("pin_hash")),
+         "spotify_player": pc["spotify_player"], "max_volume": round(pc.get("max_volume", 1)*100),
+         "speakers": list(outputs(pc).values())}
+        for pid, pc in profiles.items()
+    ]}
+
+
+def admin_volume(value):
+    if type(value) is not int or not 0 <= value <= 100:
+        raise Failure("Volume moet 0–100% zijn.")
+    return value / 100
 
 
 def spotify_token_path(profile):
@@ -261,9 +334,56 @@ def write_private_json(path, data):
             temp.unlink(missing_ok=True)
 
 
+SOURCE_ID = re.compile(r"^pp:source:([a-z0-9][a-z0-9_-]{0,31})$")
+
+
+def extra_sources(profiles, raw):
+    if not isinstance(raw, list) or len(raw) > 80:
+        raise Failure("Ongeldige mediabronnen.")
+    ids = set()
+    for item in raw:
+        if not isinstance(item, dict) or set(item) != {"id", "title", "kind", "content_id", "profiles", "speakers"}:
+            raise Failure("Ongeldige mediabronvelden.")
+        ident, title, kind, content = (item[k] for k in ("id", "title", "kind", "content_id"))
+        if not isinstance(ident, str) or not PROFILE_ID.fullmatch(ident) or ident in ids or not isinstance(title, str) or not title.strip() or len(title) > 80 or not isinstance(content, str) or len(content) > 500:
+            raise Failure("Ongeldige mediabron.")
+        if kind == "radio":
+            valid = re.fullmatch(r"media-source://radio_browser/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", content)
+        elif kind == "preset":
+            valid = re.fullmatch(r"[1-9][0-9]?", content)
+        elif kind == "local":
+            valid = re.fullmatch(r"media-source://media_source/local/[A-Za-z0-9_./% -]+", content) and ".." not in content and "%2e" not in content.lower() and Path(content).suffix.lower() in (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac")
+        elif kind == "assistant":
+            # Use a HA Music Assistant media_player mapped by the admin.
+            # MA playlist provider URIs (including Navidrome/Subsonic) only.
+            valid = re.fullmatch(r"media_player\.[a-z0-9_]+\|[A-Za-z0-9_:-]+://playlist/[A-Za-z0-9_./:-]+", content)
+        else:
+            valid = False
+        if not valid:
+            raise Failure("Ongeldige bron-ID voor " + title)
+        selected, speakers = item["profiles"], item["speakers"]
+        if not isinstance(selected, list) or not selected or any(not isinstance(pid, str) or pid not in profiles for pid in selected):
+            raise Failure("Kies bekende profielen.")
+        allowed = {out["player"] for pid in selected for out in outputs(profiles[pid]).values()}
+        if not isinstance(speakers, list) or not speakers or any(not isinstance(player, str) or player not in allowed for player in speakers):
+            raise Failure("Kies bekende speakers.")
+        if kind == "assistant" and len(speakers) != 1:
+            raise Failure("Music Assistant-bron vereist één expliciet gekoppelde fysieke speaker.")
+        ids.add(ident)
+    return raw
+
+
+def source_target(target):
+    return isinstance(target, str) and bool(SOURCE_ID.fullmatch(target))
+
+
+def alarm_target(target):
+    return source_target(target) or bool(uri(target) and target.startswith("spotify:playlist:"))
+
+
 def schedule_settings(profiles, supplied=None):
     raw = private_json(SCHEDULE_FILE, {}) if supplied is None else supplied
-    if not isinstance(raw, dict) or set(raw) - {"timezone", "profiles", "protected_speakers"}:
+    if not isinstance(raw, dict) or set(raw) - {"timezone", "profiles", "protected_speakers", "sources"}:
         raise Failure("Ongeldige stille-uren-instellingen.")
     tz = raw.get("timezone", "Europe/Amsterdam")
     if not isinstance(tz, str) or len(tz) > 80:
@@ -288,7 +408,7 @@ def schedule_settings(profiles, supplied=None):
             start, end = map(minute_of_day, slot.split("-"))
             if start == end:
                 raise Failure("Begin- en eindtijd moeten verschillen.")
-    result = {"timezone": tz, "profiles": {}, "protected_speakers": protected}
+    result = {"timezone": tz, "profiles": {}, "protected_speakers": protected, "sources": extra_sources(profiles, raw.get("sources", []))}
     for pid, pc in profiles.items():
         rule = data.get(pid, {})
         if not isinstance(rule, dict) or set(rule) - {"role", "quiet", "override"}:
@@ -335,18 +455,33 @@ def alarm_fields(raw):
     if not isinstance(raw, dict):
         raise Failure("Ongeldige wekker.")
     expected = {"name", "time", "days", "target", "ramp", "duration", "volume", "enabled", "snooze"}
-    if set(raw) != expected:
+    if set(raw) not in (expected, expected | {"repeat", "date"}):
         raise Failure("Ongeldige wekkervelden.")
+    raw = dict(raw)
+    raw.setdefault("repeat", True)
+    raw.setdefault("date", None)
+    if type(raw["repeat"]) is not bool:
+        raise Failure("Ongeldige herhaling.")
+    if raw["repeat"]:
+        if raw["date"] is not None:
+            raise Failure("Een herhaalde wekker heeft geen datum.")
+    else:
+        if not isinstance(raw["date"], str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", raw["date"]):
+            raise Failure("Kies een datum (JJJJ-MM-DD).")
+        try:
+            datetime.fromisoformat(raw["date"])
+        except ValueError:
+            raise Failure("Ongeldige datum.")
     name = raw["name"]
     if not isinstance(name, str) or not name.strip() or len(name.strip()) > 40:
         raise Failure("Geef de wekker een naam van maximaal 40 tekens.")
     minute_of_day(raw["time"])
     days = raw["days"]
-    if not isinstance(days, list) or not days or len(days) > 7 or any(type(day) is not int or not 0 <= day <= 6 for day in days) or len(set(days)) != len(days):
+    if not isinstance(days, list) or (raw["repeat"] and not days) or (not raw["repeat"] and days) or len(days) > 7 or any(type(day) is not int or not 0 <= day <= 6 for day in days) or len(set(days)) != len(days):
         raise Failure("Kies minimaal één weekdag.")
     target = raw["target"]
-    if target not in ("resume", "default") and (not uri(target) or not target.startswith("spotify:playlist:")):
-        raise Failure("Kies een Spotify-playlist.")
+    if target not in ("resume", "default") and not alarm_target(target):
+        raise Failure("Kies een Spotify-playlist of toegestane bron.")
     ramp, duration, volume = raw["ramp"], raw["duration"], raw["volume"]
     if type(ramp) is not int or type(duration) is not int or type(volume) is not int or not 1 <= ramp <= 60 or not ramp <= duration <= 180 or not 1 <= volume <= 100:
         raise Failure("Opbouw 1–60 min, duur minimaal opbouw (max. 180 min), volume 1–100%.")
@@ -357,6 +492,10 @@ def alarm_fields(raw):
     return dict(raw, name=name.strip(), days=sorted(days))
 
 
+def alarm_due_on(alarm, day):
+    return day.weekday() in alarm["days"] if alarm.get("repeat", True) else day.isoformat() == alarm["date"]
+
+
 def alarm_occurrences(alarm):
     return [day * 1440 + minute_of_day(alarm["time"]) for day in alarm["days"]]
 
@@ -365,6 +504,17 @@ def conflict_offsets(first, second):
     # Positive means the other starts later, negative means earlier. Check
     # weekly wraparound (Sunday -> Monday) and duration, not just timestamps.
     result = set()
+    if not first.get("repeat", True) or not second.get("repeat", True):
+        # If either alarm is dated, check only the real date and its neighbours.
+        anchor = datetime.fromisoformat((first if not first.get("repeat", True) else second)["date"]).date()
+        days = [anchor + timedelta(days=d) for d in (-1, 0, 1)]
+        for a in days:
+            for b in days:
+                if alarm_due_on(first, a) and alarm_due_on(second, b):
+                    offset = (b-a).days*1440 + minute_of_day(second["time"]) - minute_of_day(first["time"])
+                    if -max(second["duration"], 60) < offset < max(first["duration"], 60):
+                        result.add(offset)
+        return sorted(result)
     for a in alarm_occurrences(first):
         for b in alarm_occurrences(second):
             for shift in (-10080, 0, 10080):
@@ -376,7 +526,7 @@ def conflict_offsets(first, second):
 
 def store_default(data, pid, speaker):
     target = data["defaults"].get(pid + "/" + speaker)
-    return target if uri(target) and target.startswith("spotify:playlist:") else None
+    return target if alarm_target(target) else None
 
 
 class AlarmScheduler:
@@ -388,11 +538,28 @@ class AlarmScheduler:
         self.stop_event = threading.Event()
         self.active = {}
         self.snoozed = {}
+        self.direct_audio = {}
         self.last_tick = self.clock()
         self.last_quiet = 0
 
     def rules(self):
         return self.policy()
+
+    def source_for(self, app, target):
+        return next((x for x in self.rules().get("sources", []) if "pp:source:" + x["id"] == target
+                     and app.c["profile_id"] in x["profiles"] and app.c["player"] in x["speakers"]), None)
+
+    def source_items(self, app):
+        return [{"uri": "pp:source:" + x["id"], "title": x["title"], "kind": "source",
+                 "subtitle": {"radio":"Radio Browser", "preset":"Speakerpreset", "local":"Lokale audio", "assistant":"Music Assistant"}[x["kind"]],
+                 "cover": None, "playable": True, "alarm": x["kind"] != "assistant"}
+                for x in self.rules().get("sources", []) if app.c["profile_id"] in x["profiles"] and app.c["player"] in x["speakers"]]
+
+    def target_available(self, app, target):
+        if source_target(target):
+            item = self.source_for(app, target)
+            return bool(item and item["kind"] != "assistant")
+        return app.catalog.is_playable(target)
 
     def blocked(self, app, now=None):
         return quiet_reason(self.profiles, self.rules(), app.c.get("profile_id", "default"), app.c["player"], now or self.clock())
@@ -410,13 +577,13 @@ class AlarmScheduler:
             raise Failure("Ongeldige wekkeropslag.")
         ids = set()
         for alarm in data["alarms"]:
-            if not isinstance(alarm, dict) or set(alarm) != {"id", "profile", "speaker", "created", "name", "time", "days", "target", "ramp", "duration", "volume", "enabled", "snooze"}:
+            if not isinstance(alarm, dict) or not {"id", "profile", "speaker", "created"} <= set(alarm):
                 raise Failure("Ongeldige opgeslagen wekker.")
             if not isinstance(alarm["id"], str) or not re.fullmatch(r"[a-f0-9]{32}", alarm["id"]) or alarm["id"] in ids or not isinstance(alarm["created"], (int, float)):
                 raise Failure("Ongeldige opgeslagen wekker.")
             if not isinstance(alarm["profile"], str) or not isinstance(alarm["speaker"], str):
                 raise Failure("Ongeldige opgeslagen wekker.")
-            alarm_fields({k: v for k, v in alarm.items() if k not in ("id", "profile", "speaker", "created")})
+            alarm.update(alarm_fields({k: v for k, v in alarm.items() if k not in ("id", "profile", "speaker", "created")}))
             ids.add(alarm["id"])
         return data
 
@@ -426,9 +593,9 @@ class AlarmScheduler:
         app = self.app_for(candidate)
         # Evaluate all scheduled starts over the next seven local calendar days.
         local = self.clock().astimezone(ZoneInfo(rules["timezone"]))
-        for day in range(7):
-            date = local.date() + timedelta(days=day)
-            if date.weekday() not in candidate["days"]:
+        dates = [local.date() + timedelta(days=day) for day in range(7)] if candidate.get("repeat", True) else [datetime.fromisoformat(candidate["date"]).date()]
+        for date in dates:
+            if not alarm_due_on(candidate, date):
                 continue
             start = datetime.combine(date, datetime.min.time(), local.tzinfo) + timedelta(minutes=minute_of_day(candidate["time"]))
             # Flag even a quiet-hours boundary within the planned reservation.
@@ -466,7 +633,10 @@ class AlarmScheduler:
                       if (a["profile"], a["speaker"]) == (pid, speaker)]
             return {"alarms": alarms, "timezone": self.rules()["timezone"], "speaker": app.c["spotify_source"],
                     "quiet": self.blocked(app), "max_volume": round(float(app.c.get("max_volume", 1))*100),
-                    "default_target": store_default(data, pid, speaker), "active": active}
+                    "default_target": store_default(data, pid, speaker), "active": active,
+                    "today": self.clock().astimezone(ZoneInfo(self.rules()["timezone"])).date().isoformat(),
+                    "sources": [x for x in self.source_items(app) if x["alarm"]],
+                "tomorrow": (self.clock().astimezone(ZoneInfo(self.rules()["timezone"])).date() + timedelta(days=1)).isoformat()}
 
     def edit(self, app, data):
         if not isinstance(data, dict) or data.get("action") not in ("preview", "save", "delete", "default", "snooze", "stop"):
@@ -484,8 +654,12 @@ class AlarmScheduler:
                 raise Failure("Onbekende wekker.")
             if action == "default":
                 target = data.get("target")
-                if not uri(target) or not target.startswith("spotify:playlist:") or not app.catalog.is_playable(target):
-                    raise Failure("Kies een playlist uit je bibliotheek.")
+                if target is None:
+                    store["defaults"].pop(pid + "/" + speaker, None)
+                    write_private_json(self.path, store)
+                    return {"ok": True}
+                if not alarm_target(target) or not self.target_available(app, target):
+                    raise Failure("Kies een playlist of toegestane bron uit je bibliotheek.")
                 store["defaults"][pid + "/" + speaker] = target
                 write_private_json(self.path, store)
                 return {"ok": True}
@@ -498,12 +672,19 @@ class AlarmScheduler:
                 write_private_json(self.path, store)
                 return {"ok": True}
             raw = alarm_fields(data.get("alarm"))
+            if not raw["repeat"] and raw["enabled"]:
+                local = self.clock().astimezone(ZoneInfo(self.rules()["timezone"]))
+                scheduled = datetime.fromisoformat(raw["date"] + "T" + raw["time"]).replace(tzinfo=local.tzinfo)
+                if scheduled.astimezone(timezone.utc) <= self.clock():
+                    raise Failure("Kies een datum en tijd in de toekomst.")
+                if scheduled.astimezone(timezone.utc).astimezone(local.tzinfo).replace(tzinfo=None) != scheduled.replace(tzinfo=None):
+                    raise Failure("Deze lokale tijd bestaat niet (zomertijd).")
             if raw["volume"] > round(float(app.c.get("max_volume", 1))*100):
                 raise Failure("Wekkervolume boven de toegestane profiellimiet.")
             if raw["target"] == "default" and not store_default(store, pid, speaker):
                 raise Failure("Stel eerst een standaard wekkerplaylist in.")
-            if raw["target"] not in ("resume", "default") and not (existing and existing["target"] == raw["target"]) and not app.catalog.is_playable(raw["target"]):
-                raise Failure("Selecteer een playlist uit je bibliotheek.")
+            if raw["target"] not in ("resume", "default") and (source_target(raw["target"]) or not (existing and existing["target"] == raw["target"])) and not self.target_available(app, raw["target"]):
+                raise Failure("Selecteer een toegestane bron uit je bibliotheek.")
             created = existing["created"] if existing else max(self.clock().timestamp(), max((a["created"] for a in store["alarms"]), default=0)+0.000001)
             candidate = dict(raw, id=ident or secrets.token_hex(16), profile=pid, speaker=speaker, created=created)
             warnings = self.conflict_text(candidate, store["alarms"])
@@ -527,20 +708,25 @@ class AlarmScheduler:
     def result(self, ident, result):
         with self.lock:
             store = self.load()
-            if any(a["id"] == ident for a in store["alarms"]):
+            alarm = next((a for a in store["alarms"] if a["id"] == ident), None)
+            if alarm:
                 store["results"][ident] = result
+                if not alarm["repeat"] and ident not in self.active and ident not in self.snoozed and store["claims"].get(ident) == alarm["date"] + " " + alarm["time"]:
+                    alarm["enabled"] = False
                 write_private_json(self.path, store)
 
-    def prior_conflict(self, alarm, alarms, local):
+    def prior_conflict(self, alarm, alarms, local, claims=None):
         # A previous reservation wins even if it failed, was interrupted or
         # the server came online late; no surprise second alarm.
         current_start = local.date().toordinal() * 1440 + minute_of_day(alarm["time"])
         for other in alarms:
-            if other["id"] == alarm["id"] or not other["enabled"] or not self.same_resource(alarm, other):
+            if other["id"] == alarm["id"] or not self.same_resource(alarm, other):
+                continue
+            if not other["enabled"] and (other.get("repeat", True) or (claims or {}).get(other["id"]) != other["date"] + " " + other["time"]):
                 continue
             for delta in (0, -1):
                 day = local.date() + timedelta(days=delta)
-                if day.weekday() not in other["days"]:
+                if not alarm_due_on(other, day):
                     continue
                 other_start = day.toordinal() * 1440 + minute_of_day(other["time"])
                 if other_start <= current_start < other_start + other["ramp"]:
@@ -562,19 +748,24 @@ class AlarmScheduler:
                 store = self.load()
                 key = local.date().isoformat() + " " + local.strftime("%H:%M")
                 for alarm in sorted(store["alarms"], key=lambda a: (a["created"], a["id"])):
-                    if not alarm["enabled"] or alarm["time"] != local.strftime("%H:%M") or local.weekday() not in alarm["days"] or store["claims"].get(alarm["id"]) == key:
+                    if not alarm["enabled"] or alarm["time"] != local.strftime("%H:%M") or not alarm_due_on(alarm, local.date()) or store["claims"].get(alarm["id"]) == key:
                         continue
                     app = self.app_for(alarm)
                     store["claims"][alarm["id"]] = key
                     if not app:
                         store["results"][alarm["id"]] = "Speaker of profiel niet meer beschikbaar."
-                    elif self.prior_conflict(alarm, store["alarms"], local):
+                    elif self.prior_conflict(alarm, store["alarms"], local, store["claims"]):
                         store["results"][alarm["id"]] = "Overgeslagen: eerdere wekker heeft voorrang."
                     elif self.blocked(app, now):
                         store["results"][alarm["id"]] = "Overgeslagen: stille uren."
                     else:
                         store["results"][alarm["id"]] = "In behandeling."
                         due.append((alarm, app))
+                pending = {a["id"] for a, _ in due}
+                for alarm in store["alarms"]:
+                    if not alarm["repeat"] and alarm["id"] not in pending and store["claims"].get(alarm["id"]) == key and alarm["date"] + " " + alarm["time"] == key:
+                        if alarm["id"] not in self.active and alarm["id"] not in self.snoozed:
+                            alarm["enabled"] = False
                 if store != self.load():
                     write_private_json(self.path, store)
             for alarm, app in due:
@@ -583,6 +774,21 @@ class AlarmScheduler:
                 self.start(alarm, app, boundary)
         self.process_snoozes(self.clock())
         self.advance(self.clock())
+        # Retire missed one-time alarms, including after downtime. Never catch up.
+        with self.lock:
+            store = self.load()
+            changed = False
+            for alarm in store["alarms"]:
+                if alarm["repeat"] or not alarm["enabled"] or alarm["id"] in self.active or alarm["id"] in self.snoozed:
+                    continue
+                scheduled = alarm["date"] + " " + alarm["time"]
+                if scheduled < local.strftime("%Y-%m-%d %H:%M") or (scheduled == local.strftime("%Y-%m-%d %H:%M") and local.second > 10):
+                    alarm["enabled"] = False
+                    store["claims"][alarm["id"]] = scheduled
+                    store["results"][alarm["id"]] = "Eenmalige wekker voorbij of gemist."
+                    changed = True
+            if changed:
+                write_private_json(self.path, store)
         if time.monotonic() - self.last_quiet >= 20:
             self.last_quiet = time.monotonic()
             self.enforce_quiet(now, rules)
@@ -615,7 +821,7 @@ class AlarmScheduler:
             alarm = run["alarm"]
             if ident in self.active:
                 local, sp = app.sources()
-                if sp.get("state") in ("playing", "buffering"):
+                if (local if run.get("direct") else sp).get("state") in ("playing", "buffering"):
                     app.call("media_pause", app.c["player"])
                 self.active.pop(ident, None)
             self.snoozed.pop(ident, None)
@@ -663,19 +869,22 @@ class AlarmScheduler:
                     if other["app"].c["player"] != app.c["player"]:
                         raise Failure("Spotify-account is nog in gebruik op een andere speaker.")
                     previous = (other_id, other)
+                target = alarm["target"]
+                if target == "default":
+                    with self.lock:
+                        target = store_default(self.load(), alarm["profile"], alarm["speaker"])
+                direct = self.source_for(app, target) if source_target(target) else None
+                if source_target(target) and (not direct or direct["kind"] == "assistant"):
+                    raise Failure("Wekkerbron niet toegestaan.")
                 local, sp = app.sources()
-                spotify = app.state(app.c["spotify_player"])
-                if spotify.get("attributes", {}).get("source") != app.c["spotify_source"]:
+                spotify = app.state(app.c["spotify_player"]) if not direct else {}
+                if not direct and spotify.get("attributes", {}).get("source") != app.c["spotify_source"]:
                     raise Failure("Spotify-uitgang niet vooraf bevestigd.")
                 if local.get("state") in ("unavailable", "unknown", "off") or not app.feature_player(local, {}, 4, "volume_level")[0]:
                     raise Failure("Speaker niet beschikbaar of volume niet instelbaar.")
                 if (local.get("state") in ("playing", "buffering") or sp.get("state") in ("playing", "buffering")) and previous is None:
                     raise Failure("Speaker speelt al; bestaande muziek wordt niet overgenomen.")
-                target = alarm["target"]
-                if target == "default":
-                    with self.lock:
-                        target = store_default(self.load(), alarm["profile"], alarm["speaker"])
-                if target not in ("resume",) and (not uri(target) or not target.startswith("spotify:playlist:")):
+                if target not in ("resume",) and not alarm_target(target):
                     raise Failure("Geen standaard wekkerplaylist ingesteld.")
                 if target == "resume" and sp.get("state") not in ("paused", "playing"):
                     raise Failure("Geen gepauzeerde Spotify-muziek op deze speaker.")
@@ -685,14 +894,18 @@ class AlarmScheduler:
                 app.confirm_zero()
                 # Unattended alarms NEVER transfer a Spotify account between
                 # rooms, since select_source can resume old playback.
-                if app.state(app.c["spotify_player"]).get("attributes", {}).get("source") != app.c["spotify_source"]:
+                if not direct and app.state(app.c["spotify_player"]).get("attributes", {}).get("source") != app.c["spotify_source"]:
                     raise Failure("Spotify-uitgang gewijzigd.")
                 app.confirm_zero()
                 if self.blocked(app) or (self.clock() - boundary).total_seconds() > 25:
                     raise Failure("Te laat of stille uren.")
-                if target == "resume":
+                if direct:
+                    app.play_extra(direct, unattended=True)
+                elif target == "resume":
+                    self.direct_audio.pop(app.c["player"], None)
                     app.call("media_play", app.c["spotify_player"])
                 else:
+                    self.direct_audio.pop(app.c["player"], None)
                     app.call("play_media", app.c["spotify_player"], media_content_type="playlist", media_content_id=target)
                 try:
                     app.confirm_zero()
@@ -706,7 +919,7 @@ class AlarmScheduler:
                 if previous:
                     self.active.pop(previous[0], None)
                     self.result(previous[0], "Volgende wekker heeft overgenomen.")
-                self.active[alarm["id"]] = {"alarm": alarm, "app": app, "start": self.clock(), "last_volume": 0.0, "last_step": 0, "started": False}
+                self.active[alarm["id"]] = {"alarm": alarm, "app": app, "start": self.clock(), "last_volume": 0.0, "last_step": 0, "started": False, "direct": direct, "source_marker": None}
             self.result(alarm["id"], "Gestart; zachte volumeopbouw.")
         except Failure:
             self.result(alarm["id"], "Niet gestart: speaker, volume, bron, voorrang of tijd niet veilig bevestigd.")
@@ -729,21 +942,38 @@ class AlarmScheduler:
                         continue
                     local, sp = app.sources()
                     playing = local.get("state") in ("playing", "buffering") or sp.get("state") in ("playing", "buffering")
+                    active_state = local if run.get("direct") else sp
+                    if run.get("direct") and local.get("state") in ("playing", "buffering"):
+                        attrs = local.get("attributes", {})
+                        marker = (attrs.get("source"), attrs.get("media_content_id"))
+                        if not marker[1] and run["source_marker"] is None and elapsed < 30 and not self.blocked(app):
+                            if local.get("attributes", {}).get("volume_level") != 0:
+                                app.call("media_pause", app.c["player"])
+                                self.active.pop(ident, None)
+                                self.result(ident, "Nulvolume niet bevestigd.")
+                            continue
+                        if not marker[1] or (run["source_marker"] is not None and run["source_marker"] != marker):
+                            self.active.pop(ident, None)
+                            if run["source_marker"] is None:
+                                app.call("media_pause", app.c["player"])
+                            self.result(ident, "Bron niet bevestigd of gewijzigd; wekker gestopt.")
+                            continue
+                        run["source_marker"] = marker
                     # Do not keep changing volume or pause unrelated audio if
                     # the user has stopped, changed source, or taken control.
                     if not current or not current["enabled"]:
-                        if playing and sp.get("state") in ("playing", "buffering"):
+                        if playing and active_state.get("state") in ("playing", "buffering"):
                             app.call("media_pause", app.c["player"])
                         self.active.pop(ident, None)
                         continue
-                    if not playing or sp.get("state") not in ("playing", "buffering"):
+                    if not playing or active_state.get("state") not in ("playing", "buffering"):
                         if not run["started"] and elapsed < 30 and not self.blocked(app):
                             continue
                         self.active.pop(ident, None)
                         self.result(ident, "Gestopt of andere bron.")
                         continue
                     run["started"] = True
-                    if self.blocked(app) or elapsed >= alarm["duration"] * 60:
+                    if self.blocked(app) or (run.get("direct") and not self.source_for(app, "pp:source:" + run["direct"]["id"])) or elapsed >= alarm["duration"] * 60:
                         app.call("media_pause", app.c["player"])
                         self.active.pop(ident, None)
                         self.result(ident, "Afgelopen; gepauzeerd.")
@@ -786,7 +1016,7 @@ class AlarmScheduler:
                                    for choices in self.apps.values() for other in choices.values()):
                             continue
                     parent = any(rules["profiles"][pid]["override"] and not self.blocked(other, now) and other.c["player"] == player
-                                 and other.sources()[1].get("state") in ("playing", "buffering")
+                                 and (other.sources()[1].get("state") in ("playing", "buffering") or self.direct_audio.get(player) is other)
                                  for pid, choices in self.apps.items() for other in choices.values())
                     if not parent:
                         app.call("media_pause", player)
@@ -800,7 +1030,7 @@ class AlarmScheduler:
                     continue
                 try:
                     with app.command_lock:
-                        if app.sources()[1].get("state") in ("playing", "buffering"):
+                        if app.sources()[1].get("state") in ("playing", "buffering") or (self.direct_audio.get(app.c["player"]) is app and app.state(app.c["player"]).get("state") in ("playing", "buffering")):
                             app.call("media_pause", app.c["player"])
                 except Exception:
                     pass
@@ -864,6 +1094,11 @@ class App:
         except Failure:
             spotify = {}
         la = local.get("attributes", {})
+        if self.scheduler and self.scheduler.direct_audio.get(self.c["player"]):
+            if str(la.get("source", "")).lower() == "spotify":
+                self.scheduler.direct_audio.pop(self.c["player"], None)
+            else:
+                return local, {}
         sa = spotify.get("attributes", {})
         if sa.get("source") != self.c["spotify_source"]:
             spotify = {}
@@ -965,6 +1200,27 @@ class App:
             time.sleep(0.5)
         raise Failure("Nulvolume niet bevestigd.")
 
+    def play_extra(self, item, unattended=False):
+        self.check_quiet()
+        if item["kind"] == "assistant":
+            if unattended:
+                raise Failure("Music Assistant-wekker nog niet ondersteund.")
+            entity, media = item["content_id"].split("|", 1)
+            ma = self.state(entity)
+            groups = ma.get("attributes", {}).get("group_members")
+            if ma.get("state") in ("unavailable", "unknown", "off") or not isinstance(groups, list) or any(member != entity for member in groups):
+                raise Failure("Music Assistant-speler niet beschikbaar of gegroepeerd.")
+            self.check_quiet()
+            self.request("/api/services/music_assistant/play_media", {"entity_id": entity, "media_id": media, "media_type": "playlist"})
+        else:
+            media_type = "music"
+            if item["kind"] == "radio":
+                media_type = "audio/mpeg"
+            elif item["kind"] == "local":
+                media_type = {".wav":"audio/wav", ".mp3":"audio/mpeg", ".flac":"audio/flac", ".ogg":"audio/ogg", ".m4a":"audio/mp4", ".aac":"audio/aac"}[Path(item["content_id"]).suffix.lower()]
+            self.call("play_media", self.c["player"], media_content_type=media_type, media_content_id=item["content_id"])
+        self.scheduler.direct_audio[self.c["player"]] = self
+
     def command(self, cmd, playlist=None, value=None, target=None):
         with self.command_lock:
             if cmd != "pause":
@@ -998,12 +1254,22 @@ class App:
                         raise Failure("Spoelen niet beschikbaar of ongeldige positie.")
                     self.call("media_seek", entity, seek_position=value)
                 return
+            if cmd == "media" and source_target(target):
+                item = self.scheduler.source_for(self, target) if self.scheduler else None
+                if not item:
+                    raise Failure("Bron niet toegestaan voor dit profiel en deze speaker.")
+                self.play_extra(item)
+                return
             if cmd == "playlist" and any(p["id"] == playlist for p in self.c["playlists"]):
                 target = "spotify:playlist:" + playlist
             elif cmd != "media" or not uri(target) or not self.catalog.is_playable(target):
                 raise Failure("Onbekende actie of media-item.")
+            if self.scheduler:
+                self.scheduler.direct_audio.pop(self.c["player"], None)
             self.select_spotify_source()
             self.check_quiet()
+            if self.scheduler:
+                self.scheduler.direct_audio.pop(self.c["player"], None)
             self.call("play_media", self.c["spotify_player"], media_content_type=target.split(":")[1], media_content_id=target)
 
     def select_spotify_source(self):
@@ -1148,7 +1414,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise Failure("Wekkerplanner niet beschikbaar.")
                 self.js(app.scheduler.list_for(app))
             elif path == "/api/library":
-                self.js(app.catalog.library(query.get("category",["playlists"])[0],query.get("refresh",["0"])[0]=="1"))
+                category = query.get("category", ["playlists"])[0]
+                if category == "sources":
+                    self.js({"items": app.scheduler.source_items(app) if app.scheduler else [], "warning": None})
+                else:
+                    self.js(app.catalog.library(category, query.get("refresh",["0"])[0]=="1"))
             elif path == "/api/search":
                 self.js(app.catalog.search(query.get("q",[""])[0],query.get("kind",["track"])[0],int(query.get("offset",["0"])[0])))
             elif path == "/api/favorite":
@@ -1288,6 +1558,8 @@ def main():
     sub.add_parser("ha-login", help="Vervang het lokaal bewaarde HA-token")
     settings = sub.add_parser("schedule-settings", help="Beheer stille uren (lokaal of via Manager)")
     settings.add_argument("operation", choices=("get", "set"))
+    admin = sub.add_parser("profile-settings", help="Profielen beheren (administrator)")
+    admin.add_argument("operation", choices=("get", "set"))
     args = parser.parse_args()
     try:
         if args.action == "spotify-login":
@@ -1311,6 +1583,13 @@ def main():
             print("Profiel toegevoegd. Koppel het met spotify-login --profile " + args.id)
             return
         profiles = profile_configs(c)
+        if args.action == "profile-settings":
+            import sys
+            payload = json.loads(sys.stdin.read(32000)) if args.operation == "set" else None
+            if args.operation == "set" and not isinstance(payload, dict):
+                raise Failure("Ongeldige profielactie.")
+            print(json.dumps(admin_profiles(c, payload)))
+            return
         if args.action == "schedule-settings":
             import sys
             if args.operation == "set":

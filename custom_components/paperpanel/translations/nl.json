@@ -23,11 +23,14 @@
   "options": {
     "step": {
       "init": {
-        "title": "Stille uren",
+        "title": "PaperPanel-instellingen",
         "menu_options": {
           "profile": "Profielinstellingen",
           "speaker": "Speakerbescherming",
-          "timezone": "Tijdzone"
+          "timezone": "Tijdzone",
+          "source_add": "Mediabron toevoegen",
+          "source_remove": "Mediabron verwijderen",
+          "accounts": "Accounts en speakers beheren"
         }
       },
       "profile": {
@@ -64,14 +67,94 @@
         "data": {
           "timezone": "IANA-tijdzone"
         }
+      },
+      "source_add": {
+        "title": "Mediabron toevoegen",
+        "description": "Radio: media-source://radio_browser/UUID. TuneIn: sla een speakerpreset op en vul het nummer in. Lokaal: media-source://media_source/local/bestand.wav. MA: media_player.entiteit|provider://playlist/id (alleen handmatig).",
+        "data": {
+          "id": "Unieke ID (kleine letters)",
+          "title": "Naam",
+          "kind": "Type",
+          "content_id": "Media-ID / presetnummer",
+          "profiles": "Toegestane profielen",
+          "speakers": "Toegestane fysieke speakers"
+        }
+      },
+      "source_remove": {
+        "title": "Bron verwijderen",
+        "description": "Wekkers met deze bron zullen niet meer starten.",
+        "data": {
+          "source": "Bron"
+        }
+      },
+      "accounts": {
+        "title": "Profielen en speakers",
+        "menu_options": {
+          "account_edit": "Profiel / pincode / volume wijzigen",
+          "account_add": "Profiel toevoegen",
+          "output_add": "Extra speaker toestaan",
+          "output_remove": "Extra speaker verwijderen"
+        }
+      },
+      "account_edit": {
+        "title": "Kies profiel",
+        "data": {
+          "profile": "Profiel"
+        }
+      },
+      "account_edit_settings": {
+        "title": "Profiel wijzigen",
+        "description": "Sla op en herstart Music handmatig wanneer geen wekker actief is. Lege pincode behoudt bestaande code. Zet ouder-override uit vóór het verwijderen van een pincode.",
+        "data": {
+          "name": "Naam",
+          "max_volume": "Maximaal volume (%)",
+          "pin": "Nieuwe pincode",
+          "remove_pin": "Huidige pincode verwijderen"
+        }
+      },
+      "account_add": {
+        "title": "Spotify-profiel toevoegen",
+        "description": "Maak eerst de Spotify-integratie aan. Herstart Music na opslaan handmatig. Spotify Web API OAuth koppelen blijft een afzonderlijke lokale stap.",
+        "data": {
+          "profile": "Unieke profiel-ID",
+          "name": "Naam",
+          "spotify_player": "Spotify mediaspeler",
+          "player": "Fysieke speaker",
+          "spotify_source": "Exacte Spotify Connect-bronnaam",
+          "max_volume": "Maximaal volume (%)",
+          "pin": "Optionele pincode"
+        }
+      },
+      "output_add": {
+        "title": "Extra speaker toestaan",
+        "description": "Herstart Music na opslaan handmatig wanneer geen wekker actief is.",
+        "data": {
+          "profile": "Profiel",
+          "id": "Unieke speaker-ID",
+          "name": "Weergavenaam",
+          "player": "Fysieke speaker",
+          "spotify_source": "Exacte Spotify Connect-bronnaam"
+        }
+      },
+      "output_remove": {
+        "title": "Extra speaker verwijderen",
+        "description": "Bestaande wekkers/standaardbron of beschermingsregels kunnen verwijderen blokkeren. Herstart Music handmatig na opslaan.",
+        "data": {
+          "output": "Profiel / speaker"
+        }
       }
     },
     "error": {
       "invalid_schedule": "Instellingen niet opgeslagen. Controleer de tijdsloten, tijdzone of verbinding.",
-      "pin_required": "Ouder-override vereist een ouderprofiel met pincode."
+      "pin_required": "Ouder-override vereist een ouderprofiel met pincode.",
+      "invalid_source": "Bron geweigerd. Controleer ID's en rechten.",
+      "invalid_profile": "Profielinstellingen geweigerd. Controleer naam, ID's, pincode, bestaande wekkers en bescherming."
     },
     "abort": {
-      "scheduler_unavailable": "Werk Music en Manager bij en controleer de verbinding."
+      "scheduler_unavailable": "Werk Music en Manager bij en controleer de verbinding.",
+      "no_sources": "Geen extra bronnen ingesteld.",
+      "no_outputs": "Geen extra speakers ingesteld.",
+      "profile_manager_unavailable": "Werk eerst Music en Manager bij."
     }
   }
 }

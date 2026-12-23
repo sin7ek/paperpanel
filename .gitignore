@@ -28,3 +28,6 @@ update-pending
 # Private schedules and wake-up routines
 schedule-settings.json
 alarms.json
+
+# Generated soundscapes
+*.wav

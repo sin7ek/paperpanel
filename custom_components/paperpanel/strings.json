@@ -23,11 +23,14 @@
   "options": {
     "step": {
       "init": {
-        "title": "Quiet hours",
+        "title": "PaperPanel settings",
         "menu_options": {
           "profile": "Profile settings",
           "speaker": "Speaker protection",
-          "timezone": "Time zone"
+          "timezone": "Time zone",
+          "source_add": "Add media source",
+          "source_remove": "Remove media source",
+          "accounts": "Manage accounts & speakers"
         }
       },
       "profile": {
@@ -64,14 +67,94 @@
         "data": {
           "timezone": "IANA time zone"
         }
+      },
+      "source_add": {
+        "title": "Add a curated source",
+        "description": "Radio: media-source://radio_browser/UUID. TuneIn: save a speaker preset and enter its number. Local: media-source://media_source/local/file.wav. MA: media_player.entity|provider://playlist/id (manual only).",
+        "data": {
+          "id": "Unique ID (lowercase)",
+          "title": "Name",
+          "kind": "Type",
+          "content_id": "Media ID / preset number",
+          "profiles": "Allowed profiles",
+          "speakers": "Allowed physical speakers"
+        }
+      },
+      "source_remove": {
+        "title": "Remove source",
+        "description": "Alarms using this source will no longer start.",
+        "data": {
+          "source": "Source"
+        }
+      },
+      "accounts": {
+        "title": "Profiles & speakers",
+        "menu_options": {
+          "account_edit": "Edit profile / PIN / volume",
+          "account_add": "Add profile",
+          "output_add": "Allow extra speaker",
+          "output_remove": "Remove extra speaker"
+        }
+      },
+      "account_edit": {
+        "title": "Choose profile",
+        "data": {
+          "profile": "Profile"
+        }
+      },
+      "account_edit_settings": {
+        "title": "Edit profile",
+        "description": "Save, then restart Music manually when no alarm is active. Blank PIN keeps existing PIN. Disable parent override before removing a PIN.",
+        "data": {
+          "name": "Name",
+          "max_volume": "Maximum volume (%)",
+          "pin": "New PIN",
+          "remove_pin": "Remove current PIN"
+        }
+      },
+      "account_add": {
+        "title": "Add Spotify profile",
+        "description": "Create its Spotify integration first. Restart Music manually after saving. Spotify Web API OAuth linking remains a separate local step.",
+        "data": {
+          "profile": "Unique profile ID",
+          "name": "Name",
+          "spotify_player": "Spotify media player",
+          "player": "Physical speaker",
+          "spotify_source": "Exact Spotify Connect source name",
+          "max_volume": "Maximum volume (%)",
+          "pin": "Optional PIN"
+        }
+      },
+      "output_add": {
+        "title": "Allow an additional speaker",
+        "description": "Restart Music manually after saving when no alarm is active.",
+        "data": {
+          "profile": "Profile",
+          "id": "Unique speaker ID",
+          "name": "Display name",
+          "player": "Physical speaker",
+          "spotify_source": "Exact Spotify Connect source name"
+        }
+      },
+      "output_remove": {
+        "title": "Remove additional speaker",
+        "description": "Existing alarms/default source or protection rules may prevent removal. Restart Music manually after saving.",
+        "data": {
+          "output": "Profile / speaker"
+        }
       }
     },
     "error": {
       "invalid_schedule": "Settings not saved. Check time windows, time zone or connection.",
-      "pin_required": "Parent override requires a parent profile with PIN."
+      "pin_required": "Parent override requires a parent profile with PIN.",
+      "invalid_source": "Source rejected. Check IDs and permissions.",
+      "invalid_profile": "Profile settings rejected. Check name, IDs, PIN, existing alarms and protection."
     },
     "abort": {
-      "scheduler_unavailable": "Update Music and Manager and check connectivity."
+      "scheduler_unavailable": "Update Music and Manager and check connectivity.",
+      "no_sources": "No extra sources configured.",
+      "no_outputs": "No additional speakers configured.",
+      "profile_manager_unavailable": "Update Music and Manager first."
     }
   }
 }
