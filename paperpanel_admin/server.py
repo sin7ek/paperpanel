@@ -14,7 +14,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 INGRESS_IP = "172.30.32.2"
 ROOT = Path(__file__).resolve().parent
 LIMIT = 64_000
@@ -26,9 +26,9 @@ FILES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/app.js": ("app.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8")}
 READ_ENDPOINTS = {"/api/status": "/v1/status", "/api/profiles": "/v1/profiles",
-                  "/api/schedules": "/v1/schedules", "/api/alarms": "/v1/alarms"}
+                  "/api/schedules": "/v1/schedules", "/api/alarms": "/v1/alarms", "/api/entities": "/v1/entities"}
 WRITE_ENDPOINTS = {"/api/action": "/v1/action", "/api/profiles": "/v1/profiles",
-                   "/api/schedules": "/v1/schedules"}
+                   "/api/schedules": "/v1/schedules", "/api/spotify": "/v1/spotify"}
 
 
 class ApiError(Exception):
@@ -75,7 +75,7 @@ class ManagerClient:
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
         context.minimum_version = ssl.TLSVersion.TLSv1_2
-        conn = http.client.HTTPSConnection(cfg.host, cfg.port, context=context, timeout=18)
+        conn = http.client.HTTPSConnection(cfg.host, cfg.port, context=context, timeout=35)
         try:
             conn.connect()
             peer = conn.sock.getpeercert(binary_form=True)

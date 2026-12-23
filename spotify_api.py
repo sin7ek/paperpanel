@@ -158,6 +158,47 @@ class SpotifyClient:
         return save
 
 
+def begin_authorization(client_id):
+    """PKCE flow; private verifier stays on the server."""
+    if not isinstance(client_id, str) or not re.fullmatch(r"[a-fA-F0-9]{32}", client_id.strip()):
+        raise SpotifyFailure("Ongeldige Spotify Client ID (32 hextekens).")
+    client_id = client_id.strip()
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    nonce = secrets.token_urlsafe(24)
+    params = {"client_id":client_id,"response_type":"code","redirect_uri":REDIRECT,
+              "code_challenge_method":"S256","code_challenge":challenge,"state":nonce,
+              "scope":SCOPES,"show_dialog":"true"}
+    return {"client_id":client_id, "verifier":verifier, "state":nonce,
+            "expires":time.time()+600}, "https://accounts.spotify.com/authorize?" + urlencode(params)
+
+
+def complete_authorization(flow, callback, path):
+    if not isinstance(callback, str) or len(callback) > 4096 or flow["expires"] < time.time():
+        raise SpotifyFailure("Autorisatie verlopen of ongeldige callback.")
+    p = urlparse(callback.strip())
+    if p.scheme != "http" or p.netloc != "127.0.0.1:8766" or p.path != "/callback" or p.fragment:
+        raise SpotifyFailure("Plak de volledige redirect-URL.")
+    q = parse_qs(p.query)
+    states, codes = q.get("state", []), q.get("code", [])
+    if len(states) != 1 or not secrets.compare_digest(states[0], flow["state"]) or len(codes) != 1 or q.get("error"):
+        raise SpotifyFailure("Spotify-autorisatie ongeldig of geweigerd.")
+    data = token_request({"grant_type":"authorization_code","code":codes[0],"redirect_uri":REDIRECT,
+                          "client_id":flow["client_id"],"code_verifier":flow["verifier"]})
+    data.update(client_id=flow["client_id"],expires_at=time.time()+int(data.get("expires_in",3600)))
+    if not data.get("refresh_token") or not data.get("access_token") or data["expires_at"] <= time.time()+60:
+        raise SpotifyFailure("Spotify heeft geen geldig token geleverd.")
+    # Use a nonpersistent client until the administrator confirms the identity.
+    client = SpotifyClient(path, initial=data)
+    profile = client.request("GET", "/me", retry=False)
+    ident = profile.get("account_id") or profile.get("id")
+    if not isinstance(ident, str) or not ident:
+        raise SpotifyFailure("Spotify-accountidentiteit ontbreekt.")
+    label = profile.get("display_name") or profile.get("id") or ident
+    data["account"] = {"id":ident[:200], "name":str(label)[:200]}
+    return data
+
+
 def login(path, client_id):
     client_id = client_id.strip()
     if not re.fullmatch(r"[a-fA-F0-9]{32}", client_id):
@@ -201,6 +242,7 @@ def login(path, client_id):
         raise SpotifyFailure("Spotify heeft geen refresh token geleverd.")
     profile=SpotifyClient(path,initial=data).request("GET","/me")
     label=profile.get("display_name") or profile.get("id") or "onbekend"
+    data["account"] = {"id":str(profile.get("account_id") or profile.get("id") or ""), "name":str(label)}
     print("Gekoppeld Spotify-account:", label)
     if input("Klopt dit account? Enter = bevestigen, n = afbreken: ").strip().lower() not in ("", "ja"):
         raise SpotifyFailure("Koppeling niet opgeslagen.")

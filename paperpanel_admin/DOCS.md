@@ -3,8 +3,7 @@
 Requirements:
 
 - Home Assistant OS with one of the supported architectures (amd64 or aarch64).
-- PaperPanel Music 0.3.3 and Manager 0.1.2 or newer on the NUC; Manager 0.1.3
-  enables the alarm overview.
+- PaperPanel Music 0.3.4 and Manager 0.1.4 or newer for profile discovery and OAuth.
 - The NUC Manager must already have been authorized for the actual HA source IP.
 - You need the Manager token and exact SHA-256 TLS certificate fingerprint
   printed by its installer. Do not copy these into GitHub or public messages.
@@ -68,10 +67,40 @@ while an alarm is active or about to start.
   sources uses the existing validated settings API.
 - Alarm overview is read-only. Alarm creation, editing, snooze, and stop remain
   on the Music display so the running scheduler retains exclusive write access.
-- Spotify OAuth account linking remains local on the NUC. HA entity discovery
-  is not automatic here; enter the correct media player entity ID, and the
-  exact Spotify Connect destination name.
+- Spotify account discovery uses HA REST states, with a manual fallback for renamed
+  entities or unavailable source lists. An exact HA friendly-name match can be
+  preselected; check the chosen Connect destination. The HA integration account
+  and Web API identity must be confirmed by the administrator, since HA state data
+  does not reliably expose the Spotify account ID.
+- Spotify's official Track Radio / recommendations API is unavailable to new
+  development-mode apps. Music offers a shortcut to search existing playlists
+  instead, which can be saved using the normal heart button.
 - Radio Browser, TuneIn device presets and local audio must be checked on the
   actual speakers. Music Assistant and Navidrome remain manual-only sources.
 - The UI is separate from the HACS integration; if needed copy existing
   Manager connection details into these app options once.
+
+## Connect another Spotify account
+
+1. Add the account to Home Assistant's Spotify integration, then choose its media
+   player in Admin > Profiles. Select the physical speaker and Spotify Connect
+   destination; an internal stable profile ID is generated automatically.
+2. Open Spotify Web API under that profile. Use the Spotify Developer app's
+   Client ID (the existing one is suggested), and register
+   `http://127.0.0.1:8766/callback` exactly in the Spotify dashboard.
+   In development mode, the account must be allowed in that Developer app.
+3. Open Spotify in a new browser tab, sign in with the intended user, and approve.
+   The browser's loopback destination may show a connection failure; copy its
+   complete address back into Admin. No tunnel, public callback or new HA
+   permissions are needed. Do not share that URL with anyone else.
+4. Verify the automatically fetched Spotify account against the selected HA
+   account. Stop Music using the explicit Admin action when no alarm is active
+   or about to start, then confirm and save. This prevents a running Music
+   process from overwriting the new token. Start Music yourself when finished.
+   Existing Spotify tokens remain intact until confirmation; the pending setup
+   expires after ten minutes. Older tokens without saved account metadata can
+   be re-linked to show the actual Spotify display name.
+
+Only the NUC holds access/refresh tokens and the PKCE verifier; the Admin only
+receives the authorization URL/state and account identity. Never paste the
+redirect URL in chat or GitHub.

@@ -5,6 +5,7 @@ const vm=require("node:vm");
 class DomNode{
   constructor(tag,text=""){this.tag=tag;this.text=text;this.children=[];this.attrs={};this.handlers={};this.className="";this.value="";}
   append(...children){this.children.push(...children);}
+  replaceChildren(...children){this.children=children;this.text="";}
   setAttribute(k,v){this.attrs[k]=v;}
   getAttribute(k){return this.attrs[k]||null;}
   addEventListener(k,v){this.handlers[k]=v;}
@@ -30,6 +31,9 @@ const profiles={profiles:[{id:"default",name:"Familie",pin:false,spotify_player:
 const profileUi=ctx.renderProfiles(profiles);
 assert(profileUi.textContent.includes("Familie"));
 assert(profileUi.textContent.includes("60%"));
+assert(profileUi.textContent.includes("Spotify Web API"));
+assert(!profileUi.textContent.includes("Unieke profiel-ID"));
+assert(!profileUi.textContent.includes("Unieke speaker-ID"));
 assert(profileUi.textContent.includes("media_player.room"));
 const schedules={profiles:[{id:"default",name:"Familie",pin:false}],speakers:[["media_player.room","Kinderkamer"]],settings:{timezone:"Europe/Amsterdam",profiles:{default:{role:"child",quiet:["20:30-07:00"],override:false}},protected_speakers:{"media_player.room":["20:30-07:00"]},sources:[{id:"rain",title:"Regen",kind:"local",content_id:"media-source://media_source/local/rain.wav",profiles:["default"],speakers:["media_player.room"]}]}};
 const quiet=ctx.renderQuiet(schedules);

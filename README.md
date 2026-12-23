@@ -1,4 +1,4 @@
-# PaperPanel Music v0.3.3
+# PaperPanel Music v0.3.4
 
 **Home Assistant OS:** an optional [PaperPanel Admin app](paperpanel_admin/DOCS.md) is available in this repository. Add the same GitHub repository to the HA App store (not HACS) for the administrator sidebar panel. Music and its scheduler stay on the NUC; the HACS integration remains available for entities and automations.
 
@@ -121,7 +121,7 @@ Optioneel `--cover '/pad/naar/cover.jpg'` (JPG, PNG, GIF maximaal 2 MB). Herstar
 
 ## Beveiliging en teststatus
 
-Uitsluitend voor een vertrouwd lokaal netwerk; niet naar internet publiceren. Profielen zonder PIN zijn vrij bereikbaar voor apparaten op het vertrouwde LAN. Profielen met PIN vereisen een geautoriseerde browsersessie; de server controleert altijd de toegestane speakers. Gebruik netwerk/firewallregels indien nodig. Geen tokens in HTML, JSON-responses of browser; nooit config.json, .ha-token, spotify-token*.json of andere inloggegevens in Git publiceren. De automatische OAuth-koppeling werkt alleen via de loopback-poort (SSH-tunnel), controleert state en gebruikt een eenmalige PKCE-verifier. Geen raw HA-service- of Spotify API-proxy: de backend staat alleen de geïmplementeerde acties toe.
+Uitsluitend voor een vertrouwd lokaal netwerk; niet naar internet publiceren. Profielen zonder PIN zijn vrij bereikbaar voor apparaten op het vertrouwde LAN. Profielen met PIN vereisen een geautoriseerde browsersessie; de server controleert altijd de toegestane speakers. Gebruik netwerk/firewallregels indien nodig. Geen tokens in HTML, JSON-responses of browser; nooit config.json, .ha-token, spotify-token*.json of andere inloggegevens in Git publiceren. OAuth via de Admin gebruikt een geregistreerde loopback-redirect, een handmatig teruggeplakte URL, state-controle en een eenmalige PKCE-verifier. De bestaande CLI-koppeling met SSH-tunnel blijft optioneel. Geen raw HA-service- of Spotify API-proxy: de backend staat alleen de geïmplementeerde acties toe.
 
 Backendtests gebruiken gesimuleerde HA/Spotify-responses; verificatie van live Spotify OAuth, de daadwerkelijke HA browse-respons en de lay-out op de Sony volgt bij de installatie.
 

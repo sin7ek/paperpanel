@@ -1,5 +1,11 @@
 # Changelog
 
+## Music 0.3.4 / Manager 0.1.4 / HA OS app 0.1.1
+- Profiel- en speaker-ID automatisch gegenereerd; bestaande ID’s blijven intact.
+- HA-entiteiten en Spotify Connect-bronlijst automatisch in Admin; handmatige fallback.
+- Spotify Web API koppelen vanuit Admin via PKCE, terugkeer-URL plakken, accountnaam ophalen en bevestigen. Music moet gestopt zijn bij definitief opslaan; start uitsluitend handmatig.
+- Zoek radio-playlists vanuit een nummer in lijst- en tegelweergave en bewaar met hartje. Geen echte Spotify Track Radio: de aanbevelingen-API is niet beschikbaar voor nieuwe apps.
+
 ## HA OS app 0.1.0 / Manager 0.1.3
 - Zelfstandige HA-beheerapp in de zijbalk met afzonderlijk beheerderswachtwoord en TLS-pinning.
 - Overzicht, Music-updates en servicebediening, profielen/speakers, stille uren en mediabronnen.

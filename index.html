@@ -101,6 +101,8 @@ select { font-family:Arial,sans-serif; border:1px solid #444; background:#fff; c
 .listPlay .placeholder { line-height:39px; text-align:center; font-size:17px; }
 .listPlay .listName { display:block; line-height:18px; max-height:36px; overflow:hidden; font-size:14px; }
 .listLike { width:100%; min-height:44px; padding:3px 1px; }
+.radioButton { width:100%; min-height:44px; font-size:12px; padding:2px; }
+.radioTile { min-height:28px; width:48%; padding:2px; margin-top:3px; vertical-align:top; font-size:13px; }
 .favoriteIcon { display:block; position:relative; width:24px; height:23px; margin:0 auto; }
 .heartShape { position:absolute; display:block; top:0; left:0; width:24px; height:23px; }
 .heartLobe { position:absolute; display:block; top:1px; width:12px; height:19px; background:#111; -webkit-border-radius:9px 9px 0 0; border-radius:9px 9px 0 0; }
@@ -224,6 +226,7 @@ button:disabled .heartInner .heartLobe { background:#eee; }
 <script type="text/javascript">
 /* Intentionally ES3 + XMLHttpRequest, no modern Web APIs or frameworks. */
 var cfg=null, current={}, visiblePage='welcome', listPage=0, busy=false, loading=false, timer=null, tileSize=100, pageSize=4, lockY=0, locked=false, burst=0, commandEpoch=0, latestViewport='', listMode='library', listCategory='playlists', listItems=[], listBusy=false, libraryGeneration=0, searchQ='', searchOffset=0, searchHasNext=false, currentTheme='light', currentFavorite=null, favoriteURI=null, favoriteEpoch=0;
+var radioSearchActive=false;
 var activeProfile=null, activeSpeaker='default', profiles=[], pendingProfile=null, profileIndex=0, profileSize=5, viewMode='tiles', sortMode='original';
 function stored(k){try{return window.localStorage.getItem(k);}catch(e){return null;}}
 function remember(k,v){try{if(v===null)window.localStorage.removeItem(k);else window.localStorage.setItem(k,v);}catch(e){}}
@@ -474,11 +477,11 @@ function setPage(page){
 function togglePage(){setPage(visiblePage==='now'?'list':'now');}
 function changeMode(mode){
  if(mode==='search')refreshConfig();
- if(listMode===mode)return;listMode=mode;if(mode==='search'&&listCategory==='sources')listCategory='playlists';loadPreferences();libraryGeneration++;listBusy=false;listPage=0;searchOffset=0;searchHasNext=false;listItems=[];latestViewport='';fit();
+ if(listMode===mode)return;radioSearchActive=false;listMode=mode;if(mode==='search'&&listCategory==='sources')listCategory='playlists';loadPreferences();libraryGeneration++;listBusy=false;listPage=0;searchOffset=0;searchHasNext=false;listItems=[];latestViewport='';fit();
  if(mode==='library')loadLibrary(false);else{txt(el('libraryMessage'),'Kies een categorie en zoek.');renderList();}
 }
 function category(cat){
- if(listCategory===cat)return;listCategory=cat;loadPreferences();listPage=0;listItems=[];latestViewport='';fit();
+ if(listCategory===cat)return;radioSearchActive=false;listCategory=cat;loadPreferences();listPage=0;listItems=[];latestViewport='';fit();
  if(listMode==='library')loadLibrary(false);
  else if(searchQ)runSearch();else renderList();
 }
@@ -494,10 +497,22 @@ function loadLibrary(refresh){
  });
 }
 function runSearch(){
- searchQ=el('searchInput').value;searchOffset=0;listPage=0;
+ radioSearchActive=false;searchQ=el('searchInput').value;searchOffset=0;listPage=0;
  if(!searchQ.replace(/^\s+|\s+$/g,'')){txt(el('libraryMessage'),'Vul een zoekterm in.');return;}
  try{el('searchInput').blur();}catch(e){}
  fetchSearch();
+}
+function radioSearch(item){
+ // Public playlist search only: the Spotify-generated Track Radio API is unavailable.
+ if(!item || item.kind!=='track')return;
+ radioSearchActive=true;listMode='search';listCategory='playlists';searchOffset=0;listPage=0;
+ searchQ=(item.title+' '+(item.subtitle||'')).replace(/\s+/g,' ').substr(0,113)+' radio';
+ el('searchInput').value=searchQ;listItems=[];loadPreferences();latestViewport='';fit();fetchSearch();
+}
+function radioButton(item, cls){
+ var b=document.createElement('button');b.type='button';b.className=cls;
+ txt(b,'Zoek radio');b.title='Zoek bestaande radio-playlists (geen automatische Spotify-radio)';
+ b.onclick=function(){radioSearch(item);};return b;
 }
 function fetchSearch(){
  var gen=++libraryGeneration;listBusy=true;txt(el('libraryMessage'),'Zoeken...');
@@ -505,7 +520,7 @@ function fetchSearch(){
  request('GET','/api/search?kind='+kinds[listCategory]+'&offset='+searchOffset+'&q='+encodeURIComponent(searchQ),null,function(err,data){
  if(gen!==libraryGeneration)return;listBusy=false;
  if(err){listItems=[];searchHasNext=false;txt(el('libraryMessage'),err);}
- else{listItems=data.items||[];searchHasNext=!!data.next;txt(el('libraryMessage'),data.warning||(!listItems.length?'Geen resultaten.':''));}
+ else{listItems=data.items||[];searchHasNext=!!data.next;txt(el('libraryMessage'),data.warning||(radioSearchActive?(listItems.length?'Playlistresultaten · bewaar met hartje':'Geen radio-playlists. Pas de zoekterm aan.'):(!listItems.length?'Geen resultaten.':'')));}
  listPage=0;renderList();
  });
 }
@@ -532,6 +547,7 @@ function renderList(){
   if(p[i].cover){img=document.createElement('img');img.src=scoped(p[i].cover);img.alt='';b.appendChild(img);}else{span=document.createElement('span');span.className='placeholder';txt(span,'M');b.appendChild(span);}
   span=document.createElement('span');span.className='listName';txt(span,p[i].title+(p[i].subtitle?' - '+p[i].subtitle:''));b.appendChild(span);cell.appendChild(b);
   if(cfg&&cfg.spotify_linked&&p[i].kind!=='source'){cell=document.createElement('td');cell.style.width='16%';row.appendChild(cell);heart=document.createElement('button');heart.type='button';heart.className='listLike';renderFavorite(heart,!!p[i].favorite);heart.onclick=(function(item,button){return function(){if(button.disabled)return;button.disabled=true;setFavorite(item.uri,!item.favorite,function(err,saved){button.disabled=false;if(!err){item.favorite=saved;renderFavorite(button,saved);}});};})(p[i],heart);cell.appendChild(heart);}
+  if(cfg&&cfg.spotify_linked&&p[i].kind==='track'){cell=document.createElement('td');cell.style.width='17%';row.appendChild(cell);cell.appendChild(radioButton(p[i],'radioButton'));}
  }
  host.appendChild(table);
  }
@@ -541,7 +557,7 @@ function renderList(){
  if(p[k].cover){img=document.createElement('img');img.src=scoped(p[k].cover);img.alt='';img.style.width=tileSize+'px';img.style.height=tileSize+'px';b.appendChild(img);}else{span=document.createElement('span');span.className='placeholder';span.style.width=tileSize+'px';span.style.height=tileSize+'px';span.style.lineHeight=tileSize+'px';txt(span,'\u266b');b.appendChild(span);}
  span=document.createElement('span');span.className='tilelabel';txt(span,p[k].title+(p[k].subtitle?' — '+p[k].subtitle:''));b.appendChild(span);cell.appendChild(b);
  if(cfg&&cfg.spotify_linked&&p[k].kind!=='source'){heart=document.createElement('button');heart.type='button';heart.className='heart';renderFavorite(heart,!!p[k].favorite);
- heart.onclick=(function(item,button){return function(){if(button.disabled)return;button.disabled=true;setFavorite(item.uri,!item.favorite,function(err,saved){button.disabled=false;if(!err){item.favorite=saved;renderFavorite(button,saved);}});};})(p[k],heart);cell.appendChild(heart);}
+ heart.onclick=(function(item,button){return function(){if(button.disabled)return;button.disabled=true;setFavorite(item.uri,!item.favorite,function(err,saved){button.disabled=false;if(!err){item.favorite=saved;renderFavorite(button,saved);}});};})(p[k],heart);if(p[k].kind==='track'){heart.style.width='48%';heart.style.verticalAlign='top';}cell.appendChild(heart);if(p[k].kind==='track')cell.appendChild(radioButton(p[k],'radioTile'));}
  }}host.appendChild(table);}
  var hasPrev=listPage>0||(listMode==='search'&&searchOffset>0),hasNext=listPage<count-1||(listMode==='search'&&searchHasNext);
  el('pager').style.display=hasPrev||hasNext?'table':'none';

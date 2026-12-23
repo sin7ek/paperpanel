@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PaperPanel Music 0.3.3 — dependency-free LAN music controller."""
+"""PaperPanel Music 0.3.4 — dependency-free LAN music controller."""
 import argparse
 import getpass
 import hashlib
@@ -22,12 +22,12 @@ from urllib.parse import urlparse, urlencode, parse_qs
 from urllib.request import Request, build_opener, HTTPRedirectHandler, urlopen
 from urllib.error import HTTPError
 from media_library import Catalog
-from spotify_api import SpotifyFailure, login, uri
+from spotify_api import SpotifyFailure, login, uri, begin_authorization, complete_authorization
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.json"
 HA_TOKEN = ROOT / ".ha-token"
-VERSION = "0.3.3"
+VERSION = "0.3.4"
 PLAYLIST_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 PROFILE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 ENTITY = re.compile(r"^media_player\.[a-z0-9_]+$")
@@ -152,7 +152,16 @@ def admin_profiles(c, action=None):
     if action is not None:
         if not isinstance(action, dict):
             raise Failure("Ongeldige profielactie.")
+        action = dict(action)
         op, pid = action.get("action"), action.get("profile")
+        if op == "add_profile" and not pid:
+            while True:
+                pid = "profile-" + secrets.token_hex(8)
+                if pid not in profiles:
+                    break
+            action["profile"] = pid
+        if op == "add_speaker" and "id" not in action:
+            action["id"] = "speaker-" + secrets.token_hex(8)
         if not isinstance(pid, str) or not PROFILE_ID.fullmatch(pid):
             raise Failure("Ongeldig profiel.")
         if op == "add_profile":
@@ -202,7 +211,7 @@ def admin_profiles(c, action=None):
         write_private_json(CONFIG, c)
     return {"profiles": [
         {"id": pid, "name": pc["profile_name"], "pin": bool(pc.get("pin_hash")),
-         "spotify_player": pc["spotify_player"], "max_volume": round(pc.get("max_volume", 1)*100),
+         "spotify_player": pc["spotify_player"], "spotify": spotify_link_info(pid), "max_volume": round(pc.get("max_volume", 1)*100),
          "speakers": list(outputs(pc).values())}
         for pid, pc in profiles.items()
     ]}
@@ -218,6 +227,91 @@ def spotify_token_path(profile):
     if not isinstance(profile,str) or not PROFILE_ID.fullmatch(profile):
         raise Failure("Ongeldige profiel-ID.")
     return ROOT / ("spotify-token.json" if profile == "default" else "spotify-token-" + profile + ".json")
+
+
+
+def spotify_link_info(pid):
+    try:
+        data = private_json(spotify_token_path(pid), {})
+        account = data.get("account") or {}
+        return {"linked": bool(data.get("refresh_token") and data.get("client_id")),
+                "name": str(account.get("name") or "")[:200],
+                "client_id": str(data.get("client_id") or "")[:32]}
+    except (Failure, AttributeError, OSError):
+        return {"linked": False, "name": "", "client_id": ""}
+
+
+def admin_entities(c):
+    # Reuse the NUC's already-authorized HA connection. No HA secrets are returned.
+    token = os.environ.get("PAPERPANEL_HA_TOKEN", "").strip()
+    if not token and HA_TOKEN.is_file() and not HA_TOKEN.is_symlink():
+        token = HA_TOKEN.read_text().strip()
+    if not token:
+        raise Failure("Geen lokaal HA-token.")
+    states = App(c, token).request("/api/states", limit=12_000_000)
+    if not isinstance(states, list):
+        raise Failure("Ongeldige HA-entiteiten.")
+    entities = []
+    configured = {p["spotify_player"] for p in profile_configs(c).values()}
+    for state in states:
+        eid = state.get("entity_id", "")
+        if not ENTITY.fullmatch(eid):
+            continue
+        a = state.get("attributes", {})
+        name = str(a.get("friendly_name") or eid)[:120]
+        sources = a.get("source_list") or []
+        sources = [x for x in sources if isinstance(x, str) and 0 < len(x) <= 200][:200] if isinstance(sources, list) else []
+        # The REST state does not expose integration registry ownership.
+        # Mark likely Spotify accounts; keep all entities selectable.
+        is_spotify = eid in configured or "spotify" in eid.lower() or name.lower().startswith("spotify ")
+        entities.append({"id":eid,"name":name,"spotify":is_spotify,"sources":sources,
+                         "state":str(state.get("state",""))[:40]})
+    return {"entities":sorted(entities,key=lambda x:(x["name"].casefold(),x["id"]))}
+
+
+def admin_spotify(c, action):
+    profiles = profile_configs(c)
+    if not isinstance(action, dict):
+        raise Failure("Ongeldige Spotify-actie.")
+    pid, op = action.get("profile"), action.get("action")
+    if not isinstance(pid,str) or pid not in profiles:
+        raise Failure("Onbekend profiel.")
+    path = spotify_token_path(pid)
+    pending = ROOT / (".spotify-pending-" + pid + ".json")
+    if op == "begin" and set(action) == {"action","profile","client_id"}:
+        flow, url = begin_authorization(action["client_id"])
+        flow["entity"] = profiles[pid]["spotify_player"]
+        write_private_json(pending, flow)
+        return {"url":url,"flow":flow["state"]}
+    state = private_json(pending, {})
+    if not state or state.get("expires",0) < time.time():
+        pending.unlink(missing_ok=True)
+        raise Failure("Spotify-koppeling verlopen. Start opnieuw.")
+    if state.get("entity") != profiles[pid]["spotify_player"] or not isinstance(action.get("flow"),str) or not hmac.compare_digest(action["flow"],state["state"]):
+        raise Failure("Spotify-koppeling hoort niet bij deze aanvraag.")
+    if op == "cancel" and set(action) == {"action","profile","flow"}:
+        pending.unlink(missing_ok=True)
+        return {"ok":True}
+    if op == "exchange" and set(action) == {"action","profile","flow","callback"} and "verifier" in state:
+        # Consume the verifier exactly once, including failures.
+        pending.unlink(missing_ok=True)
+        data = complete_authorization(state,action["callback"],path)
+        write_private_json(pending,{"state":state["state"],"entity":state["entity"],
+                                    "expires":time.time()+600,"token":data})
+        return {"account":data["account"]}
+    if op == "confirm" and set(action) == {"action","profile","flow"} and "token" in state:
+        # Do not silently link the same Spotify identity to different profiles.
+        ident = state["token"]["account"]["id"]
+        for other in profiles:
+            if other == pid:
+                continue
+            saved = private_json(spotify_token_path(other), {})
+            if (saved.get("account") or {}).get("id") == ident:
+                raise Failure("Dit Spotify-account is al aan een ander profiel gekoppeld.")
+        write_private_json(path,state["token"])
+        pending.unlink(missing_ok=True)
+        return {"ok":True,"account":state["token"]["account"]}
+    raise Failure("Ongeldige Spotify-actie.")
 
 
 def save(c):
@@ -1056,7 +1150,7 @@ class App:
         self.art_path = None
         self.catalog = Catalog(self, spotify_token_path(cfg.get("profile_id", "default")))
 
-    def request(self, path, body=None, raw=False):
+    def request(self, path, body=None, raw=False, limit=2_000_000):
         headers = {"Authorization": "Bearer " + self.token}
         data = None
         if body is not None:
@@ -1071,7 +1165,10 @@ class App:
                     if ct not in IMAGE_TYPES or len(data) > 3_000_000:
                         raise Failure("Afbeelding niet beschikbaar.")
                     return ct, data
-                return json.loads(res.read(2_000_001))
+                data = res.read(limit+1)
+                if len(data) > limit:
+                    raise Failure("Home Assistant-antwoord te groot.")
+                return json.loads(data)
         except HTTPError as e:
             if e.code == 403:
                 raise Failure("Home Assistant: HTTP 403 (toegang geweigerd; controleer IP-ban en rechten).") from None
@@ -1560,6 +1657,8 @@ def main():
     settings.add_argument("operation", choices=("get", "set"))
     admin = sub.add_parser("profile-settings", help="Profielen beheren (administrator)")
     admin.add_argument("operation", choices=("get", "set"))
+    sub.add_parser("admin-entities")
+    sub.add_parser("admin-spotify")
     args = parser.parse_args()
     try:
         if args.action == "spotify-login":
@@ -1583,6 +1682,13 @@ def main():
             print("Profiel toegevoegd. Koppel het met spotify-login --profile " + args.id)
             return
         profiles = profile_configs(c)
+        if args.action == "admin-entities":
+            print(json.dumps(admin_entities(c)))
+            return
+        if args.action == "admin-spotify":
+            import sys
+            print(json.dumps(admin_spotify(c,json.loads(sys.stdin.read(10000)))))
+            return
         if args.action == "profile-settings":
             import sys
             payload = json.loads(sys.stdin.read(32000)) if args.operation == "set" else None

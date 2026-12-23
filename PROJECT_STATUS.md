@@ -1,5 +1,14 @@
 # Project Status
 
+## Music v0.3.4 / Manager v0.1.4 / HA OS Admin v0.1.1
+- HA media-player discovery via the existing NUC HA token; Connect output
+  selection, stable generated IDs, legacy IDs unchanged.
+- Assisted Spotify PKCE from Admin, no SSH or public callback. Paste loopback
+  return URL, verify Spotify identity, stop Music before saving credentials.
+- Radio playlist search shortcut (not Spotify-generated Track Radio).
+- Automated tests with mocked HA/Spotify; live OAuth and E Ink layout still
+  need validation.
+
 ## Music v0.3.3
 - Dependency-free legacy-browser front end and optional systemd user service.
 - Spotify via Home Assistant, direct Spotify search/favorites, list/grid views,
@@ -36,6 +45,6 @@
 ## Next
 - Validate one-time alarm, radio/preset/local and MA speaker routing on actual NUC.
 - Validate HA app build and ingress on actual HA OS; extend alarm editing through the running Music scheduler, not a separate file writer.
-- Manager self-updates and rollback strategy; assisted Spotify OAuth; richer source
+- Manager self-updates and rollback strategy; richer source
   browsing/search and automatic Radio Browser/MA discovery.
 - Hardware buttons, more compatible readers, reconnect/suspend behavior and device-specific layout.

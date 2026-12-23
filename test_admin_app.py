@@ -94,6 +94,13 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(self.call("POST","/api/alarms",{"action":"delete"},headers)[0],404)
         self.assertFalse(self.client.calls)
 
+    def test_spotify_and_discovery_require_admin_session(self):
+        self.assertEqual(self.call("GET","/api/entities",headers=HEADER)[0],401)
+        self.assertEqual(self.call("POST","/api/spotify",{"action":"begin"},HEADER)[0],401)
+        headers=self.login()
+        self.assertEqual(self.call("GET","/api/entities",headers=headers)[0],200)
+        self.assertEqual(self.call("POST","/api/spotify",{"action":"begin"},headers)[0],200)
+
     def test_secret_values_not_returned(self):
         headers=self.login()
         status,_,data=self.call("GET","/api/info",headers=headers)

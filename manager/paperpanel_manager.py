@@ -26,7 +26,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request, ProxyHand
 import uuid
 import zipfile
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 REPO = "sin7ek/paperpanel"
 RELEASE_URL = "https://api.github.com/repos/" + REPO + "/releases/latest"
 ASSET = "paperpanel-music.zip"
@@ -201,6 +201,46 @@ class Manager:
             return result
         except (OSError, ValueError, subprocess.TimeoutExpired):
             raise ManagerError("Profile manager unavailable") from None
+        finally:
+            self.lock.release()
+
+    def admin_music(self, command, payload=None):
+        if command not in ("admin-entities", "admin-spotify"):
+            raise ManagerError("Unsupported admin command")
+        if self.pending.exists() or not self.lock.acquire(blocking=False):
+            raise ManagerError("Another manager operation is running")
+        try:
+            if command == "admin-spotify":
+                if not isinstance(payload, dict) or payload.get("action") not in ("begin","exchange","confirm","cancel"):
+                    raise ManagerError("Invalid Spotify action")
+                if payload["action"] == "confirm" and (self.service() not in ("inactive","failed") or self.healthy()):
+                    # The old process might otherwise overwrite the new refresh token.
+                    return {"error_code":"stop_music"}
+            completed = subprocess.run(
+                [sys.executable, str(self.music / "paperpanel.py"), command],
+                cwd=self.music, input="" if payload is None else json.dumps(payload),
+                capture_output=True, text=True, timeout=30, check=False,
+            )
+            if completed.returncode:
+                raise ManagerError("Music admin operation failed")
+            result = json.loads(completed.stdout)
+            if not isinstance(result,dict):
+                raise ManagerError("Unexpected Music admin response")
+            # Whitelist the response fields; never return token data/verifier.
+            if command == "admin-entities" and set(result) == {"entities"}:
+                return result
+            if command == "admin-spotify":
+                if set(result) == {"url","flow"}:
+                    return result
+                if set(result) in ({"account"},{"ok","account"}):
+                    account = result["account"]
+                    return {**({"ok":True} if result.get("ok") else {}),
+                            "account":{"id":str(account["id"])[:200], "name":str(account["name"])[:200]}}
+                if result == {"ok":True}:
+                    return result
+            raise ManagerError("Unexpected Music admin response")
+        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+            raise ManagerError("Music admin unavailable") from None
         finally:
             self.lock.release()
 
@@ -424,6 +464,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(self.server.manager.schedules())
             elif self.path == "/v1/profiles":
                 self.reply(self.server.manager.profiles())
+            elif self.path == "/v1/entities":
+                self.reply(self.server.manager.admin_music("admin-entities"))
             elif self.path == "/v1/alarms":
                 self.reply(self.server.manager.alarms())
             else:
@@ -436,16 +478,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path not in ("/v1/action", "/v1/schedules", "/v1/profiles"):
+        if self.path not in ("/v1/action", "/v1/schedules", "/v1/profiles", "/v1/spotify"):
             self.reply({"error": "Not found"}, 404)
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= (32000 if self.path in ("/v1/schedules", "/v1/profiles") else 1024) or self.headers.get_content_type() != "application/json":
+            if not 0 < size <= (32000 if self.path in ("/v1/schedules", "/v1/profiles", "/v1/spotify") else 1024) or self.headers.get_content_type() != "application/json":
                 raise ValueError()
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError()
+            if self.path == "/v1/spotify":
+                self.reply(self.server.manager.admin_music("admin-spotify", data))
+                return
             if self.path in ("/v1/schedules", "/v1/profiles"):
                 try:
                     self.reply(self.server.manager.schedules(data) if self.path == "/v1/schedules" else self.server.manager.profiles(data))

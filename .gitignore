@@ -31,3 +31,5 @@ alarms.json
 
 # Generated soundscapes
 *.wav
+
+.spotify-pending-*.json
