@@ -1,0 +1,44 @@
+name: Music release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 -m pip install aiohttp
+      - run: python3 -m unittest -q
+      - run: node test_frontend.js
+      - name: Build exact Music release payload
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          from pathlib import Path
+          from manager.paperpanel_manager import FILES, source_version, version_tuple
+          version = source_version(Path("paperpanel.py").read_bytes())
+          assert os.environ["RELEASE_TAG"] == "v" + version
+          version_tuple(version)
+          with zipfile.ZipFile("paperpanel-music.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+              for filename in FILES:
+                  archive.write(filename, filename)
+          PY
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" paperpanel-music.zip --verify-tag --title "PaperPanel Music $RELEASE_TAG" --generate-notes

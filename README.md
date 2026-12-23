@@ -126,3 +126,11 @@ Backendtests gebruiken gesimuleerde HA/Spotify-responses; verificatie van live S
 - Aparte beheerinterface, bij voorkeur bereikbaar vanuit Home Assistant; profielen, PIN's, Spotify-koppeling en toegestane speakers beheren.
 - Navidrome (geselecteerde playlists) en Music Assistant.
 - Slaapstand/reconnect en live verificatie van Sony-hardwareknoppen.
+
+## PaperPanel Manager / Home Assistant (preview)
+
+A separate systemd user-service manager and HACS-compatible integration are available.
+They provide connection and service diagnostics, start/stop/restart, release checking,
+and a native Music update entity with verified downloads and code rollback.
+See [Manager installation](docs/SETUP_MANAGER.md) for the one-time setup.
+No changes to the legacy e-reader interface are needed.

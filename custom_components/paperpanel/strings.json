@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect PaperPanel Manager",
+        "description": "Use the NUC address, Manager token and exact TLS fingerprint printed locally by the installer.",
+        "data": {"host": "NUC IPv4 address", "port": "Manager HTTPS port", "token": "Manager token", "fingerprint": "TLS SHA-256 fingerprint"}
+      }
+    },
+    "error": {"cannot_connect": "Could not connect. Verify the allowed HA source IP, address, token and certificate fingerprint.", "invalid_settings": "Invalid IP, port, token or fingerprint."},
+    "abort": {"already_configured": "This PaperPanel Manager is already configured."}
+  }
+}

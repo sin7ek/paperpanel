@@ -1,0 +1,17 @@
+[Unit]
+Description=PaperPanel Manager
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/paperpanel-manager
+ExecStart=/usr/bin/python3 %h/paperpanel-manager/paperpanel_manager.py
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

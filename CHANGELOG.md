@@ -1,5 +1,11 @@
 # Changelog
 
+## Manager / HA integration 0.1.0 (preview)
+- Aparte TLS-beheeragent met HA-bron-IP-beperking en eigen token.
+- HACS-integratie met servicestatus, versie, start/stop/herstart en Music-update-entiteit.
+- Gecontroleerde stabiele release-download, codebackup en automatisch herstel bij mislukte start.
+- Music blijft op 0.3.1; profielenbeheer en Manager-updates volgen later.
+
 ## 0.3.1
 - Gevulde en omlijnde grafische hartjes in lijst, tegels en speler, zonder lettertypeafhankelijkheid.
 - Kleinere favorietknop in lijst voor meer ruimte voor titels.

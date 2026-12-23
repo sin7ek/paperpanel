@@ -17,3 +17,10 @@ spotify-token-*.tmp
 config.tmp
 *.bak
 *.zip
+
+# Manager private installation files (never commit)
+manager.json
+cert.pem
+key.pem
+rollback/
+update-pending

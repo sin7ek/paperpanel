@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PaperPanel Manager koppelen",
+        "description": "Gebruik het IP-adres van de NUC en het Manager-token en de exacte TLS-vingerafdruk die het installatiescript lokaal toont.",
+        "data": {"host": "IPv4-adres NUC", "port": "HTTPS-poort Manager", "token": "Manager-token", "fingerprint": "TLS SHA-256-vingerafdruk"}
+      }
+    },
+    "error": {"cannot_connect": "Verbinding mislukt. Controleer het toegestane HA-bron-IP, het adres, token en de certificaatvingerafdruk.", "invalid_settings": "Ongeldig IP-adres, poort, token of vingerafdruk."},
+    "abort": {"already_configured": "Deze PaperPanel Manager is al ingesteld."}
+  }
+}
