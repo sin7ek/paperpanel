@@ -84,6 +84,22 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.get(s["art"]),b"image-data")
         self.assertNotIn(b"test-secret",self.get("/api/config"))
         self.assertNotIn(b"test-secret",self.get("/"))
+    def test_missing_spotify_entity_has_explicit_error_and_never_plays(self):
+        old = self.app.c["spotify_player"]
+        self.app.c["spotify_player"] = "media_player.missing_spotify"
+        try:
+            with self.assertRaises(paperpanel.EntityNotFound) as e:
+                self.app.state(self.app.c["spotify_player"])
+            self.assertIn("media_player.missing_spotify", str(e.exception))
+            self.assertTrue(json.loads(self.get("/api/profiles"))["profiles"])
+            with self.assertRaises(HTTPError) as error:
+                self.post({"command":"playlist","playlist":PID})
+            self.assertEqual(error.exception.code,409)
+            self.assertIn(b"media_player.missing_spotify",error.exception.read())
+            self.assertEqual(self.ha.calls,[])
+        finally:
+            self.app.c["spotify_player"] = old
+
     def test_controls(self):
         for cmd in ("play","pause","previous","next"):
             self.assertTrue(self.post({"command":cmd})["ok"])
@@ -322,6 +338,39 @@ class TokenTests(unittest.TestCase):
         paperpanel.save_ha_token("previous")
         paperpanel.App.return_value.state.side_effect = Failure("HTTP 403")
         with patch.object(paperpanel.getpass, "getpass", return_value="invalid"):
+            with self.assertRaises(Failure):
+                paperpanel.verified_app(self.cfg, force_login=True)
+        self.assertEqual(self.path.read_text(), "previous\n")
+
+    def test_saved_token_missing_default_spotify_does_not_prevent_startup(self):
+        paperpanel.save_ha_token("previous")
+        paperpanel.App.return_value.state.side_effect = [
+            {"state": "playing"}, paperpanel.EntityNotFound(S)
+        ]
+        self.assertIs(paperpanel.verified_app(self.cfg),paperpanel.App.return_value)
+        self.assertEqual(self.path.read_text(), "previous\n")
+        paperpanel.App.return_value.request.assert_not_called()
+
+    def test_both_missing_entities_require_authenticated_api(self):
+        paperpanel.save_ha_token("previous")
+        paperpanel.App.return_value.state.side_effect = paperpanel.EntityNotFound(W)
+        paperpanel.App.return_value.request.return_value = {"message":"API running."}
+        self.assertIs(paperpanel.verified_app(self.cfg),paperpanel.App.return_value)
+        paperpanel.App.return_value.request.assert_called_once_with("/api/")
+        paperpanel.App.return_value.request.side_effect = Failure("HTTP 403")
+        with self.assertRaises(Failure):
+            paperpanel.verified_app(self.cfg)
+
+    def test_existing_token_auth_failure_still_prevents_startup(self):
+        paperpanel.save_ha_token("previous")
+        paperpanel.App.return_value.state.side_effect = Failure("HTTP 401")
+        with self.assertRaises(Failure):
+            paperpanel.verified_app(self.cfg)
+
+    def test_new_token_missing_entity_does_not_overwrite_old(self):
+        paperpanel.save_ha_token("previous")
+        paperpanel.App.return_value.state.side_effect = paperpanel.EntityNotFound(W)
+        with patch.object(paperpanel.getpass, "getpass", return_value="replacement"):
             with self.assertRaises(Failure):
                 paperpanel.verified_app(self.cfg, force_login=True)
         self.assertEqual(self.path.read_text(), "previous\n")

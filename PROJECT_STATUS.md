@@ -1,5 +1,8 @@
 # Project Status
 
+## Music v0.3.6
+- Isolate stale default HA entity IDs during startup with an existing valid HA token. Identify the missing entity explicitly, never guess a replacement; retain strict authentication and alarm checks.
+
 ## Music v0.3.5
 - On-demand Spotify Connect refresh and supported physical speaker wake on manual playback; exact room confirmation, no fallback, quiet-hour checks. Hardware wake still needs validation. No change to unattended alarms.
 

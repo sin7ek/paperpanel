@@ -27,13 +27,19 @@ from spotify_api import SpotifyFailure, login, uri, begin_authorization, complet
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.json"
 HA_TOKEN = ROOT / ".ha-token"
-VERSION = "0.3.5"
+VERSION = "0.3.6"
 PLAYLIST_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 PROFILE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 ENTITY = re.compile(r"^media_player\.[a-z0-9_]+$")
 
 class Failure(Exception):
     pass
+
+class EntityNotFound(Failure):
+    """HA returned 404 for a configured entity, not an auth failure."""
+    def __init__(self, entity):
+        super().__init__("Home Assistant-entiteit ontbreekt (HTTP 404): " + entity)
+        self.entity = entity
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -1174,6 +1180,10 @@ class App:
                 raise Failure("Home Assistant: HTTP 403 (toegang geweigerd; controleer IP-ban en rechten).") from None
             if e.code == 401:
                 raise Failure("Home Assistant: HTTP 401 (token geweigerd; probeer na controle python3 paperpanel.py ha-login).") from None
+            if e.code == 404 and path.startswith("/api/states/"):
+                entity = path[len("/api/states/"):]
+                if ENTITY.fullmatch(entity):
+                    raise EntityNotFound(entity) from None
             raise Failure("Home Assistant: HTTP " + str(e.code)) from None
         except (OSError, ValueError):
             raise Failure("Home Assistant niet bereikbaar of onverwacht antwoord.") from None
@@ -1668,8 +1678,26 @@ def verified_app(c, force_login=False):
     if not token:
         raise Failure("Geen HA-token opgegeven.")
     app = App(c, token)
+    verified = False
     for key in ("player", "spotify_player"):
-        print(c[key], ":", app.state(c[key]).get("state"))
+        try:
+            state = app.state(c[key])
+        except EntityNotFound as e:
+            # Entity IDs can change when a HA integration is reconfigured.
+            # Do not let a missing default-profile entity prevent all the
+            # other profiles from starting with a previously saved token.
+            if persist:
+                raise
+            print("Waarschuwing:", str(e), "- controleer de profielinstellingen.", flush=True)
+        else:
+            verified = True
+            print(c[key], ":", state.get("state"))
+    if not verified:
+        # Both configured IDs may be stale. Independently validate the
+        # authenticated HA API before allowing the server to start.
+        result = app.request("/api/")
+        if not isinstance(result, dict) or result.get("message") != "API running.":
+            raise Failure("Home Assistant API niet bevestigd.")
     if persist:
         save_ha_token(token)
         print("HA-token veilig opgeslagen.")

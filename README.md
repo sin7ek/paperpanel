@@ -1,4 +1,4 @@
-# PaperPanel Music v0.3.5
+# PaperPanel Music v0.3.6
 
 **Home Assistant OS:** an optional [PaperPanel Admin app](paperpanel_admin/DOCS.md) is available in this repository. Add the same GitHub repository to the HA App store (not HACS) for the administrator sidebar panel. Music and its scheduler stay on the NUC; the HACS integration remains available for entities and automations.
 
@@ -60,7 +60,7 @@ python3 paperpanel.py profile-speaker-add personal kinderkamer "Kinderkamer" med
 python3 paperpanel.py profile-pin personal
 ```
 
-Herhaal profile-speaker-add voor andere toegestane speakers. Alleen de geconfigureerde speakers verschijnen voor dit profiel; het standaard kinderprofiel heeft alleen Kinderkamer, tenzij je er zelf een extra speaker aan toevoegt. Gebruik de exacte Spotify Connect-bronnaam zoals die in HA verschijnt. Een speaker moet in het betreffende Spotify-account beschikbaar zijn.
+Herhaal profile-speaker-add voor andere toegestane speakers. Alleen de geconfigureerde speakers verschijnen voor dit profiel; het standaard kinderprofiel heeft alleen Kinderkamer, tenzij je er zelf een extra speaker aan toevoegt. Gebruik de exacte Spotify Connect-bronnaam zoals die in HA verschijnt. Een speaker moet in het betreffende Spotify-account beschikbaar zijn. Na hernoemen van een HA-entiteit: corrigeer de bijbehorende entiteits-ID in de configuratie. Music logt de ontbrekende entiteit en kan met een bestaande geldige HA-koppeling de overige profielen blijven bedienen; een ontbrekende Spotify-entiteit wordt nooit automatisch door een ander account vervangen.
 
 Koppel daarna het juiste account via de eerder beschreven SSH-portforward en:
 

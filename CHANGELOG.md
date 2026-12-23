@@ -1,5 +1,8 @@
 # Changelog
 
+## Music 0.3.6
+- Een ontbrekende HA-entiteit (HTTP 404, bijvoorbeeld na het hernoemen van een Spotify-account) verhindert niet meer dat andere profielen starten met een bestaande HA-koppeling. Log en foutmelding noemen de exacte entiteit; geen automatische accountwissel, wijzigingen aan tokens of wekkers. Authenticatiefouten blijven blokkerend.
+
 ## Music 0.3.5
 - Bij handmatig starten van Spotify-media: ondersteunde power-on voor een slapende fysieke speaker, maximaal drie gerichte Spotify Connect-herdetecties en bevestiging van de gekozen uitgang. Geen proefmuziek of fallback naar andere kamers. Stille uren blijven gecontroleerd; wekkerlogica ongewijzigd.
 
