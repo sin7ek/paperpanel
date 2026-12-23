@@ -14,7 +14,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 INGRESS_IP = "172.30.32.2"
 ROOT = Path(__file__).resolve().parent
 LIMIT = 64_000

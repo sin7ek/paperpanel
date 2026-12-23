@@ -3,7 +3,7 @@
 Requirements:
 
 - Home Assistant OS with one of the supported architectures (amd64 or aarch64).
-- PaperPanel Music 0.3.4 and Manager 0.1.4 or newer for profile discovery and OAuth.
+- PaperPanel Music 0.3.4 and Manager 0.1.4 or newer for profile discovery and OAuth. Music 0.3.7 or newer for repairing a Spotify entity reference.
 - The NUC Manager must already have been authorized for the actual HA source IP.
 - You need the Manager token and exact SHA-256 TLS certificate fingerprint
   printed by its installer. Do not copy these into GitHub or public messages.
@@ -104,3 +104,19 @@ while an alarm is active or about to start.
 Only the NUC holds access/refresh tokens and the PKCE verifier; the Admin only
 receives the authorization URL/state and account identity. Never paste the
 redirect URL in chat or GitHub.
+
+## Repair a renamed HA Spotify entity
+
+Open Admin > Profiles. A successful HA discovery marks an absent entity as
+missing; an unavailable entity or failed discovery is shown separately.
+Open **HA Spotify-entiteit wijzigen**, choose a free discovered Spotify media
+player, and explicitly confirm that it belongs to the **same Spotify account**.
+HA REST states do not prove the account identity. Never select a different
+person's account here. The server checks the previous entity ID and revalidates
+the selected unassigned candidate against current HA discovery. Physical
+speakers configured in PaperPanel cannot be selected as accounts.
+
+Only the entity reference is changed. The profile ID, Web API token, speaker
+permissions, quiet hours and alarms remain unchanged. Restart Music manually
+when no alarm is active or imminent. If an OAuth flow was already open, start
+a fresh flow if needed. No automatic playback or service restart occurs.

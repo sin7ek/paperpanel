@@ -1,5 +1,5 @@
 name: PaperPanel Admin
-version: "0.1.1"
+version: "0.1.2"
 slug: paperpanel_admin
 description: Manage PaperPanel Music on your local host without granting Home Assistant extra system privileges.
 url: https://github.com/sin7ek/paperpanel/tree/main/paperpanel_admin

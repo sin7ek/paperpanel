@@ -35,6 +35,30 @@ assert(profileUi.textContent.includes("Spotify Web API"));
 assert(!profileUi.textContent.includes("Unieke profiel-ID"));
 assert(!profileUi.textContent.includes("Unieke speaker-ID"));
 assert(profileUi.textContent.includes("media_player.room"));
+const rebindData={profiles:[
+ {id:"default",name:"Familie",spotify_player:"media_player.spotify_old",spotify:{name:"Familie"},spotify_rebind:true,max_volume:60,speakers:[{player:"media_player.room"}]},
+ {id:"two",name:"Two",spotify_player:"media_player.spotify_two",spotify_rebind:true,speakers:[]}
+],entities:[
+ {id:"media_player.spotify_new",name:"Spotify Familie",spotify:true,state:"idle"},
+ {id:"media_player.spotify_two",name:"Spotify Two",spotify:true,state:"idle"},
+ {id:"media_player.room",name:"Kamer",spotify:true,state:"idle"},
+ {id:"media_player.not_spotify",name:"TV",spotify:false,state:"idle"}]};
+const repair=ctx.spotifyEntityPanel(rebindData,rebindData.profiles[0]);
+assert(repair.textContent.includes("HA-entiteit ontbreekt"));
+assert(repair.textContent.includes("Dit is hetzelfde Spotify-account (Familie)"));
+assert(repair.all("details")[0].attrs.hasOwnProperty("open"));
+const options=repair.all("option").map(x=>x.value);
+assert.deepEqual(options,["","media_player.spotify_new"]);
+const healthy=ctx.spotifyEntityPanel({...rebindData,entities:[...rebindData.entities,{id:"media_player.spotify_old",name:"Familie",spotify:true,state:"unavailable"}]},rebindData.profiles[0]);
+assert(healthy.textContent.includes("Niet beschikbaar"));
+assert(!healthy.textContent.includes("HA-entiteit ontbreekt"));
+const unknown=ctx.spotifyEntityPanel({...rebindData,entityError:"offline"},rebindData.profiles[0]);
+assert(unknown.textContent.includes("Niet gecontroleerd"));
+assert(!unknown.textContent.includes("HA-entiteit ontbreekt"));
+assert.equal(unknown.all("form").length,0);
+const oldBackend=ctx.spotifyEntityPanel(rebindData,{...rebindData.profiles[0],spotify_rebind:false});
+assert(oldBackend.textContent.includes("Music 0.3.7"));
+assert.equal(oldBackend.all("form").length,0);
 const schedules={profiles:[{id:"default",name:"Familie",pin:false}],speakers:[["media_player.room","Kinderkamer"]],settings:{timezone:"Europe/Amsterdam",profiles:{default:{role:"child",quiet:["20:30-07:00"],override:false}},protected_speakers:{"media_player.room":["20:30-07:00"]},sources:[{id:"rain",title:"Regen",kind:"local",content_id:"media-source://media_source/local/rain.wav",profiles:["default"],speakers:["media_player.room"]}]}};
 const quiet=ctx.renderQuiet(schedules);
 assert(quiet.textContent.includes("Speakerbescherming"));
@@ -48,4 +72,16 @@ assert(alarms.textContent.includes("10:00"));
 assert(alarms.textContent.includes("2026-12-24"));
 assert(alarms.textContent.includes("Kinderkamer"));
 assert(alarms.textContent.includes("Alleen-lezen"));
-console.log("Admin DOM rendering smoke tests passed.");
+(async()=>{
+ let saved=null;
+ ctx.saveProfile=async data=>{saved=data;};
+ const inputData=new Map([["spotify_player","media_player.spotify_new"],["confirm_same_account","on"]]);
+ ctx.FormData=class{get(k){return inputData.get(k)||null;}has(k){return inputData.has(k);}};
+ const submitEvent={preventDefault(){},currentTarget:repair.all("form")[0],submitter:repair.all("button")[0]};
+ await repair.all("form")[0].handlers.submit(submitEvent);
+ assert.deepEqual(JSON.parse(JSON.stringify(saved)),{action:"rebind_spotify",profile:"default",previous:"media_player.spotify_old",spotify_player:"media_player.spotify_new",confirm_same_account:true});
+ saved=null;inputData.delete("confirm_same_account");
+ await repair.all("form")[0].handlers.submit(submitEvent);
+ assert.equal(saved,null);
+ console.log("Admin DOM rendering smoke tests passed.");
+})().catch(err=>{console.error(err);process.exitCode=1;});

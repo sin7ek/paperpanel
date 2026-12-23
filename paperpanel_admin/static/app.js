@@ -74,7 +74,7 @@ function lockLocal(message="Vul het afzonderlijke beheerderswachtwoord uit de ap
 }
 async function unlock(){
   const info=await request("info");
-  $("app-version").textContent=info.version||"0.1.1";
+  $("app-version").textContent=info.version||"0.1.2";
   const address=new URL(info.music_url);
   if(address.protocol==="http:"||address.protocol==="https:"){$("display-link").href=address.href;$("display-link").hidden=false;}
   $("login").hidden=true;$("application").hidden=false;$("lock").hidden=false;
@@ -187,7 +187,7 @@ const maxVolume=value=>input("max_volume",value,{type:"number",min:0,max:100,ste
 async function saveProfile(data){
   if(app.busy)return;app.busy=true;
   try{await request("profiles",data);app.busy=false;await showTab("profiles");notice("Opgeslagen. Herstart Music wanneer er geen wekker actief is om profielwijzigingen toe te passen.","warn");}
-  catch(err){notice(err.message,"error");}finally{app.busy=false;}
+  catch(err){notice(data.action==="rebind_spotify"?"HA-koppeling niet bevestigd. Vernieuw de profielen, controleer het account en probeer opnieuw. "+err.message:err.message,"error");}finally{app.busy=false;}
 }
 function entityChoices(data, spotify){
   const entries=(data.entities||[]).slice();
@@ -295,6 +295,37 @@ function spotifyPanel(data,p){
   initial();
   return el("details","",el("summary","","Spotify Web API · "+(profile.linked?"gekoppeld":"niet gekoppeld")),area);
 }
+function spotifyEntityPanel(data,p){
+  const entities=Array.isArray(data.entities)?data.entities:[], known=Array.isArray(data.entities)&&!data.entityError;
+  const current=known?entities.find(e=>e.id===p.spotify_player):null;
+  const missing=known&&!current;
+  const status=missing?pill("HA-entiteit ontbreekt","bad"):!known?pill("Niet gecontroleerd","neutral"):["unknown","unavailable"].includes(current.state)?pill("Niet beschikbaar","warn"):pill("HA-entiteit gevonden","good");
+  const description=el("div","stack",el("code","wrap",p.spotify_player),el("div","line",status));
+  if(!p.spotify_rebind)return el("div","stack",description,el("p","small muted","Music 0.3.7 of nieuwer vereist om de HA-entiteit te wijzigen."));
+  if(!known)return el("div","stack",description,el("p","small muted","Vernieuw de HA-entiteiten om de koppeling te wijzigen."));
+  const assigned=new Set((data.profiles||[]).map(x=>x.spotify_player));
+  const speakers=new Set((data.profiles||[]).flatMap(x=>(x.speakers||[]).map(y=>y.player)));
+  const choices=entities.filter(x=>x.spotify&&!assigned.has(x.id)&&!speakers.has(x.id));
+  const details=node("details",{open:missing},el("summary","","HA Spotify-entiteit wijzigen"));
+  if(!choices.length){
+    details.append(el("p","small muted","Geen andere vrije Spotify-entiteiten gevonden in HA. Vernieuw nadat het juiste account in Home Assistant beschikbaar is."));
+  }else{
+    const field=select("spotify_player",[["","Kies het bestaande Spotify-account"],...choices.map(e=>[e.id,e.name+" · "+e.id+(["unavailable","unknown"].includes(e.state)?" (niet beschikbaar)":"")])],"");
+    field.required=true;
+    const verified=node("input",{type:"checkbox",name:"confirm_same_account",required:true});
+    const sameName=p.spotify?.name?(" ("+p.spotify.name+")"):"";
+    details.append(form(async f=>{
+      if(!f.has("confirm_same_account")||!choices.some(e=>e.id===f.get("spotify_player"))){
+        throw new Error("Kies een geldige HA-entiteit en bevestig hetzelfde Spotify-account.");
+      }
+      await saveProfile({action:"rebind_spotify",profile:p.id,previous:p.spotify_player,spotify_player:f.get("spotify_player"),confirm_same_account:true});
+    },el("p","small muted","Alleen voor een gewijzigde HA-entiteit van hetzelfde Spotify-account. De Web API-koppeling, toegestane speakers en wekkers blijven behouden."),
+      label("Nieuwe HA-entiteit",field),el("label","check",verified,"Dit is hetzelfde Spotify-account"+sameName+"."),
+      el("p","small muted","Music moet na het opslaan handmatig worden herstart. Er wordt niets automatisch afgespeeld."),
+      submit("HA-koppeling herstellen")));
+  }
+  return el("div","stack",description,details);
+}
 function renderProfiles(data){
   const profiles=data.profiles||[];
   const items=profiles.map(p=>{
@@ -304,9 +335,10 @@ function renderProfiles(data){
     const fields=outputFields(data,()=>p.spotify_player,true,(p.speakers||[]).map(s=>s.player));
     const addSpeaker=form(async f=>saveProfile({action:"add_speaker",profile:p.id,name:fields.name.value,player:fields.player.value(),spotify_source:fields.value()}),
       ...fields.fields,label("Weergavenaam",fields.name),submit("Speaker toevoegen"));
-    const accountName=(data.entities||[]).find(e=>e.id===p.spotify_player)?.name||p.spotify_player;
+    const accountName=(data.entities||[]).find(e=>e.id===p.spotify_player)?.name||p.spotify?.name||"Spotify-account";
     return card(el("div","section-heading",el("div","",el("h3","",p.name),el("p","small muted",accountName)),pill(p.pin?"PIN actief":"Geen PIN",p.pin?"good":"neutral")),
       el("p","small muted","Maximaal volume · "+p.max_volume+"%"),
+      spotifyEntityPanel(data,p),
       spotifyPanel(data,p),el("div","rule"),el("h3","","Toegestane speakers"),
       (p.speakers||[]).map(sp=>el("div","item",el("div","",el("strong","",sp.name),el("p","small muted",sp.player)),sp.id==="default"?pill("Standaard"):button("Verwijderen",()=>{if(confirm("Toegang tot "+sp.name+" verwijderen? Wekkers of broninstellingen kunnen dit blokkeren."))saveProfile({action:"remove_speaker",profile:p.id,id:sp.id});},"danger"))),
       el("details","",el("summary","","Naam, volume en pincode wijzigen"),edit),

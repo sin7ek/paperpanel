@@ -1,5 +1,8 @@
 # Changelog
 
+## Music 0.3.7 / HA OS app 0.1.2
+- Herstel van een gewijzigde HA Spotify-entiteit vanuit Admin: actuele HA-selectie, expliciete bevestiging van hetzelfde account, controle op dubbele koppelingen en verouderde instellingen. Bestaande profielen, tokens, speakers en wekkers blijven behouden. Handmatige Music-herstart; Manager 0.1.4 volstaat.
+
 ## Music 0.3.6
 - Een ontbrekende HA-entiteit (HTTP 404, bijvoorbeeld na het hernoemen van een Spotify-account) verhindert niet meer dat andere profielen starten met een bestaande HA-koppeling. Log en foutmelding noemen de exacte entiteit; geen automatische accountwissel, wijzigingen aan tokens of wekkers. Authenticatiefouten blijven blokkerend.
 

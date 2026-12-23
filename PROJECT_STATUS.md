@@ -1,5 +1,8 @@
 # Project Status
 
+## Music v0.3.7 / HA OS Admin v0.1.2
+- Repair renamed HA Spotify entity references from the Admin profile card. Live discovery, exact previous entity guard, explicit same-account confirmation; no inferred account identity or automatic token/restart/playback changes. Manager v0.1.4 is compatible.
+
 ## Music v0.3.6
 - Isolate stale default HA entity IDs during startup with an existing valid HA token. Identify the missing entity explicitly, never guess a replacement; retain strict authentication and alarm checks.
 

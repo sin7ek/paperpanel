@@ -27,7 +27,7 @@ from spotify_api import SpotifyFailure, login, uri, begin_authorization, complet
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.json"
 HA_TOKEN = ROOT / ".ha-token"
-VERSION = "0.3.6"
+VERSION = "0.3.7"
 PLAYLIST_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 PROFILE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 ENTITY = re.compile(r"^media_player\.[a-z0-9_]+$")
@@ -197,6 +197,27 @@ def admin_profiles(c, action=None):
                     raw[pin_key] = make_pin(action["pin"])
                 elif action["remove_pin"]:
                     raw.pop(pin_key, None)
+            elif op == "rebind_spotify":
+                # Repair an entity reference, never replace the Spotify identity
+                # or move a token. The HA REST state does not prove account
+                # identity, so the authenticated admin must confirm it.
+                if (set(action) != {"action", "profile", "previous", "spotify_player", "confirm_same_account"}
+                        or action["confirm_same_account"] is not True):
+                    raise Failure("Bevestig dat dit hetzelfde Spotify-account is.")
+                previous, replacement = action["previous"], action["spotify_player"]
+                if previous != profiles[pid]["spotify_player"]:
+                    raise Failure("De koppeling is intussen gewijzigd. Vernieuw de profielen.")
+                if not isinstance(replacement, str) or not ENTITY.fullmatch(replacement) or replacement == previous:
+                    raise Failure("Kies een andere geldige Spotify-entiteit.")
+                if any(pc["spotify_player"] == replacement for pc in profiles.values()):
+                    raise Failure("Deze Spotify-entiteit is al gekoppeld aan een ander profiel.")
+                if replacement in {out["player"] for pc in profiles.values() for out in outputs(pc).values()}:
+                    raise Failure("Kies een Spotify-account, geen fysieke speaker.")
+                # Revalidate against live HA discovery, not a stale UI list.
+                candidates = admin_entities(c)["entities"]
+                if not any(e["id"] == replacement and e["spotify"] for e in candidates):
+                    raise Failure("Spotify-entiteit niet gevonden in Home Assistant.")
+                raw["spotify_player"] = replacement
             elif op == "add_speaker":
                 if set(action) != {"action", "profile", "id", "name", "player", "spotify_source"}:
                     raise Failure("Ongeldige speaker.")
@@ -217,7 +238,7 @@ def admin_profiles(c, action=None):
         write_private_json(CONFIG, c)
     return {"profiles": [
         {"id": pid, "name": pc["profile_name"], "pin": bool(pc.get("pin_hash")),
-         "spotify_player": pc["spotify_player"], "spotify": spotify_link_info(pid), "max_volume": round(pc.get("max_volume", 1)*100),
+         "spotify_player": pc["spotify_player"], "spotify": spotify_link_info(pid), "spotify_rebind": True, "max_volume": round(pc.get("max_volume", 1)*100),
          "speakers": list(outputs(pc).values())}
         for pid, pc in profiles.items()
     ]}
