@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>PaperPanel Admin</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand"><div class="mark" aria-hidden="true">♫</div><div><h1>PaperPanel</h1><p>Beheer</p></div></div>
+      <div class="header-actions"><span id="connection" class="pill neutral">Verbinden…</span><button id="lock" class="quiet" hidden>Vergrendel</button></div>
+    </header>
+    <main>
+      <section id="login" class="card auth">
+        <h2>Beheer ontgrendelen</h2>
+        <p id="setup-message" class="muted" role="status">Configuratie controleren…</p>
+        <form id="login-form" hidden>
+          <label>Beheerderswachtwoord<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+          <button type="submit" class="primary">Ontgrendelen</button>
+        </form>
+      </section>
+      <div id="application" hidden>
+        <nav id="navigation" aria-label="Beheer">
+          <button data-tab="dashboard" aria-current="page">Overzicht</button>
+          <button data-tab="profiles">Profielen</button>
+          <button data-tab="quiet">Stille uren</button>
+          <button data-tab="sources">Bronnen</button>
+          <button data-tab="alarms">Wekkers</button>
+        </nav>
+        <div id="notice" class="notice" role="status" hidden></div>
+        <section id="page" aria-live="polite"></section>
+      </div>
+    </main>
+    <footer><span>PaperPanel Admin <span id="app-version">0.1.0</span></span><a id="display-link" target="_blank" rel="noopener noreferrer" hidden>Muziekdisplay openen ↗</a></footer>
+  </div>
+</body>
+</html>

@@ -48,6 +48,31 @@ class ManagerTests(unittest.TestCase):
         for name, value in self.protected.items():
             self.assertEqual((self.music / name).read_bytes(), value)
 
+    def test_alarm_overview_is_read_only_and_sanitized(self):
+        path = self.music / "alarms.json"
+        self.assertEqual(self.manager.alarms(), {"alarms":[]})
+        record = {"id":"a"*32,"profile":"default","speaker":"default","name":"Wekker",
+                  "time":"10:00","days":[0,1],"volume":60,"ramp":10,"duration":30,
+                  "snooze":10,"enabled":True,"target":"private playlist","created":123}
+        data = {"alarms":[record],"results":{record["id"]:"Klaar"},"claims":{},"defaults":{}}
+        path.write_text(json.dumps(data))
+        before = path.read_bytes()
+        result = self.manager.alarms()["alarms"][0]
+        self.assertTrue(result["repeat"])
+        self.assertEqual(result["volume"],60)
+        self.assertEqual(result["result"],"Klaar")
+        self.assertNotIn("target",result)
+        self.assertEqual(path.read_bytes(),before)
+        record.update(repeat=False,date="2026-12-24",days=[])
+        path.write_text(json.dumps(data))
+        self.assertFalse(self.manager.alarms()["alarms"][0]["repeat"])
+        self.assertEqual(self.manager.alarms()["alarms"][0]["date"],"2026-12-24")
+        path.unlink()
+        path.symlink_to(self.music / ".ha-token")
+        with self.assertRaises(pm.ManagerError):
+            self.manager.alarms()
+        self.verify_untouched()
+
     def test_release_validation(self):
         data, release = package()
         self.assertEqual(pm.source_version(pm.unpack_release(data, release)["paperpanel.py"]), "0.3.2")

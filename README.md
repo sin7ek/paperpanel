@@ -1,5 +1,7 @@
 # PaperPanel Music v0.3.3
 
+**Home Assistant OS:** an optional [PaperPanel Admin app](paperpanel_admin/DOCS.md) is available in this repository. Add the same GitHub repository to the HA App store (not HACS) for the administrator sidebar panel. Music and its scheduler stay on the NUC; the HACS integration remains available for entities and automations.
+
 **New:** dated one-time or recurring alarms, curated extra media sources, and HA-managed profile names, PINs, speaker permissions and volume limits (Manager / integration 0.1.2). See [alarms](docs/SCHEDULES.md), [media sources](docs/MEDIA_SOURCES.md) and [manager setup](docs/SETUP_MANAGER.md).
 
 E Ink music controller for older e-readers, tested on the Sony PRS-T3 family. A small Linux host runs the server; Home Assistant controls the configured speaker and Spotify account.

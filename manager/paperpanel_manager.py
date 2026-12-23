@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import secrets
 import ssl
+import stat
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request, ProxyHand
 import uuid
 import zipfile
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 REPO = "sin7ek/paperpanel"
 RELEASE_URL = "https://api.github.com/repos/" + REPO + "/releases/latest"
 ASSET = "paperpanel-music.zip"
@@ -202,6 +203,48 @@ class Manager:
             raise ManagerError("Profile manager unavailable") from None
         finally:
             self.lock.release()
+
+    def alarms(self):
+        # Only a read-only snapshot of Music's atomically replaced alarm file.
+        # Edits must go through the running Music process and its scheduler lock.
+        path = self.music / "alarms.json"
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as handle:
+                info = os.fstat(handle.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size > 512000:
+                    raise ManagerError("Invalid alarm storage")
+                data = handle.read(512001)
+            if len(data) > 512000:
+                raise ManagerError("Invalid alarm storage")
+            store = json.loads(data)
+            alarms, results = store["alarms"], store["results"]
+            if not isinstance(alarms, list) or len(alarms) > 100 or not isinstance(results, dict):
+                raise ManagerError("Invalid alarm storage")
+            fields = ("id", "profile", "speaker", "name", "time", "days", "volume", "ramp", "duration", "snooze", "enabled")
+            output = []
+            for item in alarms:
+                if not isinstance(item, dict):
+                    raise ManagerError("Invalid alarm storage")
+                record = {key: item[key] for key in fields}
+                if not all(isinstance(record[k], str) and len(record[k]) <= 80 for k in ("id", "profile", "speaker", "name", "time")):
+                    raise ManagerError("Invalid alarm storage")
+                if not isinstance(record["days"], list) or any(type(day) is not int or day not in range(7) for day in record["days"]):
+                    raise ManagerError("Invalid alarm storage")
+                if any(type(record[k]) is not int or not 0 <= record[k] <= 180 for k in ("volume", "ramp", "duration", "snooze")) or type(record["enabled"]) is not bool:
+                    raise ManagerError("Invalid alarm storage")
+                record["repeat"] = item.get("repeat", True)
+                record["date"] = item.get("date")
+                if type(record["repeat"]) is not bool or not (record["date"] is None or isinstance(record["date"], str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", record["date"])):
+                    raise ManagerError("Invalid alarm storage")
+                result = results.get(record["id"])
+                record["result"] = result[:250] if isinstance(result, str) else None
+                output.append(record)
+            return {"alarms": output}
+        except FileNotFoundError:
+            return {"alarms": []}
+        except (OSError, ValueError, TypeError, KeyError):
+            raise ManagerError("Invalid alarm storage") from None
 
     def installed(self):
         try:
@@ -381,6 +424,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(self.server.manager.schedules())
             elif self.path == "/v1/profiles":
                 self.reply(self.server.manager.profiles())
+            elif self.path == "/v1/alarms":
+                self.reply(self.server.manager.alarms())
             else:
                 self.reply({"error": "Not found"}, 404)
         except ManagerError as exc:

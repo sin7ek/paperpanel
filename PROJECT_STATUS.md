@@ -25,10 +25,17 @@
   Existing user deployment confirmed prior manager/integration, new options
   still require a live HA check.
 
+## HA OS Admin app v0.1.0 / Manager 0.1.3
+- Installable app repository, ingress-only administrator sidebar, independent
+  password, expiring sessions and pinned TLS connection to existing Manager.
+- Dashboard and existing administrative settings in one responsive interface;
+  no general SSH, HA Core/Supervisor or host permissions.
+- Read-only alarm overview via Manager; Music 0.3.3 unchanged.
+- See paperpanel_admin/DOCS.md; needs live HA OS installation/ingress validation.
+
 ## Next
 - Validate one-time alarm, radio/preset/local and MA speaker routing on actual NUC.
-- Improve HA management UX: dedicated authenticated panel; optionally HA OS app
-  with ingress, retaining integration for native entities. Confirm HA installation.
+- Validate HA app build and ingress on actual HA OS; extend alarm editing through the running Music scheduler, not a separate file writer.
 - Manager self-updates and rollback strategy; assisted Spotify OAuth; richer source
   browsing/search and automatic Radio Browser/MA discovery.
 - Hardware buttons, more compatible readers, reconnect/suspend behavior and device-specific layout.

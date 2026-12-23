@@ -1,0 +1,19 @@
+configuration:
+  manager_host:
+    name: NUC address
+    description: IPv4 address where PaperPanel Manager is reachable.
+  manager_port:
+    name: Manager HTTPS port
+    description: Default 8766.
+  manager_token:
+    name: Manager token
+    description: The existing private Manager installation token, not the HA token.
+  manager_fingerprint:
+    name: TLS fingerprint
+    description: Exact SHA-256 certificate fingerprint printed by the Manager installer.
+  admin_password:
+    name: Administrator password
+    description: Set a separate private password of at least 12 characters to unlock the sidebar panel.
+  music_port:
+    name: Music web port
+    description: Default 8765, used only for the link to the music display.

@@ -1,5 +1,11 @@
 # Changelog
 
+## HA OS app 0.1.0 / Manager 0.1.3
+- Zelfstandige HA-beheerapp in de zijbalk met afzonderlijk beheerderswachtwoord en TLS-pinning.
+- Overzicht, Music-updates en servicebediening, profielen/speakers, stille uren en mediabronnen.
+- Manager 0.1.3 biedt een alleen-lezen wekkerlijst via de beveiligde API; geen wijziging aan Music 0.3.3 of de wekkeropslag.
+- Geen algemene SSH-, HA- of Supervisor-rechten. Manager-upgrade blijft lokaal; wekkers bewerken en Spotify OAuth blijven in hun bestaande interfaces.
+
 ## Music 0.3.3 / Manager & HA 0.1.2
 - Eenmalige datumwekker of herhaling per weekdag; verlopen/gemiste eenmalige wekkers gaan uit, ook bij herstart. Bestaande weekdagwekkers blijven herhaald.
 - Bibliotheek “Meer”: beheer geselecteerde Radio Browser-zenders, WiiM/TuneIn-presets, lokale audio en geselecteerde Music Assistant/Navidrome-playlists per profiel en fysieke speaker.

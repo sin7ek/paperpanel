@@ -1,0 +1,19 @@
+configuration:
+  manager_host:
+    name: NUC-adres
+    description: IPv4-adres waarop PaperPanel Manager bereikbaar is.
+  manager_port:
+    name: Manager HTTPS-poort
+    description: Standaard 8766.
+  manager_token:
+    name: Manager-token
+    description: Het bestaande privé-token uit de installatie van Manager, niet het HA-token.
+  manager_fingerprint:
+    name: TLS-vingerafdruk
+    description: De exacte SHA-256-vingerafdruk die de Manager-installatie toont.
+  admin_password:
+    name: Beheerderswachtwoord
+    description: Kies een afzonderlijk privé-wachtwoord van minimaal 12 tekens om het zijbalkpaneel te ontgrendelen.
+  music_port:
+    name: Music-webpoort
+    description: Standaard 8765, alleen voor de link naar het muziekdisplay.

@@ -1,4 +1,4 @@
-# PaperPanel Manager (preview 0.1.2)
+# PaperPanel Manager (preview 0.1.3)
 
 The independent Manager runs as a normal systemd user service on the Linux Music host.
 Home Assistant connects directly to it with a dedicated token, a pinned TLS certificate,
@@ -85,13 +85,13 @@ when Manager starts again. No configuration, Spotify token, HA token or cover is
 included in the release payload or intentionally modified by Manager.
 Only routine manager operations are shown in HA, not raw application logs or secrets.
 
-Manager and HA integration version 0.1.2 are a preview; Music updates alone are
+Manager 0.1.3 and HA integration 0.1.2 are a preview; Music updates alone are
 managed remotely in this milestone. Manager itself must be upgraded locally,
-and the HA integration via HACS. Linux updates, reboot, unrestricted commands,
-profile creation, name/PIN/volume changes, additional speaker access, curated sources,
+and the HA integration via HACS. Linux updates, reboot and unrestricted commands are not supported.
+Profile creation, name/PIN/volume changes, additional speaker access, curated sources,
 quiet hours and speaker protection are available via HA integration options with Music
 0.3.3 and Manager 0.1.2. Spotify Web API OAuth still requires the local CLI. Profile
-changes apply after manually restarting Music when no alarm is active. See
+changes apply after manually restarting Music when no alarm is active. Manager 0.1.3 adds a read-only alarm overview for the optional [HA OS admin app](../paperpanel_admin/DOCS.md); it does not change Music. See
 [schedules](SCHEDULES.md) and [media sources](MEDIA_SOURCES.md).
 
 ## Troubleshooting
