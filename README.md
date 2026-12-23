@@ -1,4 +1,4 @@
-# PaperPanel Music v0.3.4
+# PaperPanel Music v0.3.5
 
 **Home Assistant OS:** an optional [PaperPanel Admin app](paperpanel_admin/DOCS.md) is available in this repository. Add the same GitHub repository to the HA App store (not HACS) for the administrator sidebar panel. Music and its scheduler stay on the NUC; the HACS integration remains available for entities and automations.
 
@@ -92,7 +92,7 @@ Na een ZIP-update: `systemctl --user restart paperpanel-music`. Details: `system
 - Fysieke links/rechts of PageUp/PageDown toetsen bedienen vorige/volgende nummer of pagina als de Sony-browser ze als toetsenbordgebeurtenis doorgeeft. Niet gegarandeerd op de Sony.
 - Bibliotheek haalt playlists, gevolgde artiesten, opgeslagen nummers en albums op via de **specifieke HA Spotify-entiteit**. Handmatig toegevoegde playlists worden samengevoegd (zonder duplicaten). Een lijst blijft maximaal twee minuten gecachet, of tik op vernieuwen.
 - Zoek op nummers, artiesten, playlists en albums. Tik op een kaart om af te spelen; het hartje slaat het item op in het daadwerkelijke Spotify-account of verwijdert het. Als Spotify een item niet kan afspelen, is de afspeelknop uitgeschakeld. Bij het huidige nummer staat ook een hart als HA een eenduidige Spotify-track-ID levert.
-- Spotify-uitgang moet bevestigd zijn als de geconfigureerde kinderkamer. Bij een inactieve Spotify Connect-speaker: verbind eenmalig via het kinderaccount in Spotify Connect.
+- Spotify-uitgang moet bevestigd zijn als de gekozen, toegestane speaker. Bij handmatig starten van Spotify-media probeert PaperPanel een slapende speaker te wekken als de fysieke HA-entiteit turn_on ondersteunt en ververst het de Spotify Connect-lijst maximaal drie keer. Als de speaker niet wordt gevonden, wek hem handmatig; PaperPanel speelt niet af op een andere speaker. Wekkers behouden hun eigen strengere veiligheidscontrole.
 - Coverdownloads verlopen via de server, alleen vanuit HTTPS Spotify-CDN-hosts. Geen externe HTTPS-verzoeken door de Sony.
 - Statuscontrole standaard **1,5 s**; de e-ink-voortgang wijzigt in stappen van 10 seconden. Spotify- en HA-integraties kunnen zelf nog een vertraging hebben. Geen streaming van audio door PaperPanel.
 - Zon/maan rechtsboven wisselt thema (CSS-iconen zonder Unicode-lettertype). De voorkeur wordt bewaard als de oude browser localStorage ondersteunt. Licht is standaard.

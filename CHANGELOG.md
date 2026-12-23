@@ -1,5 +1,8 @@
 # Changelog
 
+## Music 0.3.5
+- Bij handmatig starten van Spotify-media: ondersteunde power-on voor een slapende fysieke speaker, maximaal drie gerichte Spotify Connect-herdetecties en bevestiging van de gekozen uitgang. Geen proefmuziek of fallback naar andere kamers. Stille uren blijven gecontroleerd; wekkerlogica ongewijzigd.
+
 ## Music 0.3.4 / Manager 0.1.4 / HA OS app 0.1.1
 - Profiel- en speaker-ID automatisch gegenereerd; bestaande ID’s blijven intact.
 - HA-entiteiten en Spotify Connect-bronlijst automatisch in Admin; handmatige fallback.

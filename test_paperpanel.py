@@ -21,7 +21,7 @@ class MockHA(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer test-secret":
             self.send_error(401); return
         if self.path == "/api/states/" + W:
-            data = {"state":self.server.local_state,"attributes":{"media_title":"Liedje","media_artist":"Artiest","entity_picture":"/api/media_player_proxy/test?token=x","source":"Spotify","media_duration":180,"media_position":43,"volume_level":.4,"supported_features":6}}
+            data = {"state":self.server.local_state,"attributes":{"media_title":"Liedje","media_artist":"Artiest","entity_picture":"/api/media_player_proxy/test?token=x","source":"Spotify","media_duration":180,"media_position":43,"volume_level":.4,"supported_features":self.server.local_features}}
         elif self.path == "/api/states/" + S:
             data = {"state":self.server.spotify_state,"attributes":{"source":self.server.source,"source_list":self.server.source_list,"media_title":"Liedje","media_artist":"Artiest","media_duration":180,"media_position":43,"shuffle":False,"repeat":"off","supported_features":294914}}
         elif self.path.startswith("/api/media_player_proxy/"):
@@ -44,7 +44,13 @@ class MockHA(BaseHTTPRequestHandler):
                 result={"children":[]}
             self.send_response(200);self.end_headers();self.wfile.write(json.dumps({"service_response":{S:result},"changed_states":[]}).encode());return
         self.server.calls.append((self.path,data))
-        if self.path.endswith("/select_source"):
+        if self.path.endswith("/turn_on"):
+            self.server.local_state = "idle"
+        if self.path.endswith("/update_entity"):
+            self.server.refresh_count += 1
+            if self.server.discover_on_refresh and self.server.refresh_count >= self.server.discover_on_refresh and self.server.local_state == "idle":
+                self.server.source_list = ["Kinderkamer","Woonkamer"]
+        if self.path.endswith("/select_source") and not self.server.ignore_transfer:
             self.server.source = data["source"]
         self.send_response(200);self.end_headers();self.wfile.write(b"[]")
 
@@ -53,6 +59,10 @@ class Tests(unittest.TestCase):
         self.ha = ThreadingHTTPServer(("127.0.0.1",0), MockHA)
         self.ha.source, self.ha.source_list, self.ha.calls = "Kinderkamer", ["Kinderkamer","Woonkamer"], []
         self.ha.local_state, self.ha.spotify_state = "playing", "playing"
+        self.ha.local_features = 6
+        self.ha.discover_on_refresh = 0
+        self.ha.refresh_count = 0
+        self.ha.ignore_transfer = False
         self.ha_thread = threading.Thread(target=self.ha.serve_forever,daemon=True); self.ha_thread.start()
         self.app = App({"ha_url":"http://127.0.0.1:"+str(self.ha.server_port),"player":W,"spotify_player":S,"spotify_source":"Kinderkamer","playlists":[{"id":PID,"title":"Test","cover":None}],"poll_seconds":4}, "test-secret")
         self.web = ThreadingHTTPServer(("127.0.0.1",0), Handler)
@@ -87,8 +97,82 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.ha.calls[-1][1]["media_content_id"],"spotify:playlist:"+PID)
     def test_refuses_unavailable_room(self):
         self.ha.source="Woonkamer";self.ha.source_list=["Woonkamer"]
-        with self.assertRaises(HTTPError) as e:self.post({"command":"playlist","playlist":PID})
-        self.assertEqual(e.exception.code,409);self.assertEqual(self.ha.calls,[])
+        with patch("paperpanel.time.sleep"), self.assertRaises(HTTPError) as e:
+            self.post({"command":"playlist","playlist":PID})
+        self.assertEqual(e.exception.code,409)
+        self.assertEqual([x[0].split("/")[-1] for x in self.ha.calls],["update_entity"]*3)
+        self.assertTrue(all(x[1]["entity_id"]==S for x in self.ha.calls))
+
+    def test_wakes_supported_speaker_then_discovers_and_plays(self):
+        self.ha.local_state = "off"
+        self.ha.local_features |= 128
+        self.ha.source, self.ha.source_list = "Woonkamer", ["Woonkamer"]
+        self.ha.discover_on_refresh = True
+        self.assertTrue(self.post({"command":"playlist","playlist":PID})["ok"])
+        self.assertEqual([x[0].split("/")[-1] for x in self.ha.calls],
+                         ["turn_on","update_entity","select_source","play_media"])
+        self.assertEqual([x[1]["entity_id"] for x in self.ha.calls],[W,S,S,S])
+
+    def test_idle_wake_waits_for_late_discovery(self):
+        self.ha.local_state = "idle"
+        self.ha.local_features |= 128
+        self.ha.source, self.ha.source_list = "Woonkamer", ["Woonkamer"]
+        self.ha.discover_on_refresh = 2
+        with patch("paperpanel.time.sleep"):
+            self.assertTrue(self.post({"command":"playlist","playlist":PID})["ok"])
+        self.assertEqual([x[0].split("/")[-1] for x in self.ha.calls],
+                         ["turn_on","update_entity","update_entity","select_source","play_media"])
+
+    def test_expired_playback_deadline_never_transfers(self):
+        self.ha.source = "Woonkamer"
+        with self.assertRaises(Failure):
+            self.app.select_spotify_source(0)
+        self.assertEqual(self.ha.calls,[])
+
+    def test_refreshes_stale_source_without_power_support(self):
+        self.ha.local_state = "idle"
+        self.ha.source, self.ha.source_list = "Woonkamer", ["Woonkamer"]
+        self.ha.discover_on_refresh = True
+        self.assertTrue(self.post({"command":"playlist","playlist":PID})["ok"])
+        self.assertEqual([x[0].split("/")[-1] for x in self.ha.calls],
+                         ["update_entity","select_source","play_media"])
+
+    def test_stale_matching_source_does_not_play_when_asleep(self):
+        self.ha.local_state = "standby"
+        self.ha.source_list = ["Woonkamer"]
+        with patch("paperpanel.time.sleep"), self.assertRaises(HTTPError) as e:
+            self.post({"command":"playlist","playlist":PID})
+        self.assertEqual(e.exception.code,409)
+        self.assertEqual([x[0].split("/")[-1] for x in self.ha.calls],["update_entity"]*3)
+
+    def test_no_play_if_transfer_unconfirmed(self):
+        self.ha.source = "Woonkamer"
+        self.ha.ignore_transfer = True
+        with patch("paperpanel.time.sleep"), self.assertRaises(HTTPError) as e:
+            self.post({"command":"playlist","playlist":PID})
+        self.assertEqual(e.exception.code,409)
+        self.assertEqual([x[0].split("/")[-1] for x in self.ha.calls],["select_source","update_entity"])
+
+    def test_wake_not_attempted_during_quiet_hours(self):
+        self.ha.local_state = "off"
+        self.ha.local_features |= 128
+        with patch.object(self.app,"check_quiet", side_effect=Failure("Stille uren")):
+            with self.assertRaises(HTTPError) as e:
+                self.post({"command":"playlist","playlist":PID})
+        self.assertEqual(e.exception.code,409)
+        self.assertEqual(self.ha.calls,[])
+
+    def test_no_transfer_if_quiet_hours_begin_during_discovery(self):
+        self.ha.local_state = "off"
+        self.ha.local_features |= 128
+        self.ha.source, self.ha.source_list = "Woonkamer", ["Woonkamer"]
+        self.ha.discover_on_refresh = True
+        with patch.object(self.app,"check_quiet", side_effect=[None,None,None,None,Failure("Stille uren")]):
+            with self.assertRaises(HTTPError) as e:
+                self.post({"command":"playlist","playlist":PID})
+        self.assertEqual(e.exception.code,409)
+        self.assertEqual([x[0].split("/")[-1] for x in self.ha.calls],["turn_on","update_entity"])
+
     def test_refuses_unknown_playlist_and_cross_origin(self):
         for data, header, code in [({"command":"playlist","playlist":"other"},True,409),({"command":"play"},False,403),({"command":"set_volume"},True,409)]:
             with self.assertRaises(HTTPError) as e:self.post(data,header)

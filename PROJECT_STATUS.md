@@ -1,5 +1,8 @@
 # Project Status
 
+## Music v0.3.5
+- On-demand Spotify Connect refresh and supported physical speaker wake on manual playback; exact room confirmation, no fallback, quiet-hour checks. Hardware wake still needs validation. No change to unattended alarms.
+
 ## Music v0.3.4 / Manager v0.1.4 / HA OS Admin v0.1.1
 - HA media-player discovery via the existing NUC HA token; Connect output
   selection, stable generated IDs, legacy IDs unchanged.

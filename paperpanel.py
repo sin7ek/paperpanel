@@ -27,7 +27,7 @@ from spotify_api import SpotifyFailure, login, uri, begin_authorization, complet
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.json"
 HA_TOKEN = ROOT / ".ha-token"
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 PLAYLIST_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 PROFILE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 ENTITY = re.compile(r"^media_player\.[a-z0-9_]+$")
@@ -1363,26 +1363,74 @@ class App:
                 raise Failure("Onbekende actie of media-item.")
             if self.scheduler:
                 self.scheduler.direct_audio.pop(self.c["player"], None)
-            self.select_spotify_source()
-            self.check_quiet()
+            # Do not start a delayed playback after the old browser's
+            # 25-second command timeout. Leave time for the final HA action.
+            deadline = time.monotonic() + 15
+            self.select_spotify_source(deadline)
+            self.check_play_deadline(deadline)
             if self.scheduler:
                 self.scheduler.direct_audio.pop(self.c["player"], None)
             self.call("play_media", self.c["spotify_player"], media_content_type=target.split(":")[1], media_content_id=target)
 
-    def select_spotify_source(self):
+    def refresh_spotify_source(self):
+        # Refresh HA's relatively slow Spotify device discovery on demand,
+        # not on the normal status poll or during alarm processing.
+        self.request("/api/services/homeassistant/update_entity",
+                     {"entity_id": self.c["spotify_player"]})
+        return self.state(self.c["spotify_player"]).get("attributes", {})
+
+    def check_play_deadline(self, deadline):
         self.check_quiet()
+        if time.monotonic() >= deadline:
+            raise Failure("Speaker zoeken duurde te lang. Probeer opnieuw.")
+
+    def select_spotify_source(self, deadline):
+        self.check_play_deadline(deadline)
         entity = self.c["spotify_player"]
         source = self.c["spotify_source"]
         a = self.state(entity).get("attributes", {})
-        if a.get("source") != source:
-            if source not in (a.get("source_list") or []):
-                raise Failure("Speaker niet beschikbaar in dit Spotify-account. Open Spotify Connect met dit account en maak de speaker actief.")
-            self.call("select_source", entity, source=source)
-            # Refuse to play into an unconfirmed room.
-            for _ in range(10):
-                time.sleep(0.7)
-                if self.state(entity).get("attributes", {}).get("source") == source:
+        # Keep the existing fast path when Spotify advertises the room, or
+        # when both the selected source and actual physical playback agree.
+        local = self.state(self.c["player"])
+        sleeping = local.get("state") in ("off", "standby")
+        listed = source in (a.get("source_list") or [])
+        confirmed = a.get("source") == source
+        active = local.get("state") in ("playing", "paused", "buffering")
+        if not (confirmed and active) and (sleeping or not listed):
+            # Some speakers expose network standby as idle.
+            wakeable = sleeping or (local.get("state") == "idle" and not listed)
+            # Only an explicitly supported power action, never media_play,
+            # a dummy track or another room, to bring a device out of standby.
+            if wakeable and int(local.get("attributes", {}).get("supported_features") or 0) & 128:
+                self.check_play_deadline(deadline)
+                self.call("turn_on", self.c["player"])
+            # Allow the speaker time to re-register with Spotify Connect.
+            # Three refreshes maximum for this user-initiated command.
+            for attempt in range(3):
+                if attempt:
+                    time.sleep(3)
+                self.check_play_deadline(deadline)
+                a = self.refresh_spotify_source()
+                if source in (a.get("source_list") or []):
                     break
+                if a.get("source") == source and self.state(self.c["player"]).get("state") in ("playing", "paused", "buffering"):
+                    break
+            else:
+                raise Failure("Speaker niet beschikbaar in Spotify Connect na automatisch zoeken. Wek de speaker via Home Assistant of de knop op de speaker en probeer opnieuw.")
+        if a.get("source") != source:
+            self.check_play_deadline(deadline)
+            self.call("select_source", entity, source=source)
+            # Refuse to play into an unconfirmed room. Force a fresh poll
+            # once if HA has not yet registered the newly selected source.
+            for attempt in range(10):
+                self.check_play_deadline(deadline)
+                if attempt == 2:
+                    a = self.refresh_spotify_source()
+                else:
+                    a = self.state(entity).get("attributes", {})
+                if a.get("source") == source:
+                    break
+                time.sleep(0.7)
             else:
                 raise Failure("Spotify-uitgang nog niet bevestigd. Probeer opnieuw zodra de gekozen speaker actief is.")
 
