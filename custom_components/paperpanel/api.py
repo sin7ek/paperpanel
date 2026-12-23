@@ -54,3 +54,12 @@ class ManagerClient:
         if not isinstance(result, dict) or not result.get("accepted") or not result.get("id"):
             raise ManagerError("Manager did not accept action")
         return result["id"]
+
+    async def schedules(self, settings=None):
+        if settings is None:
+            data = await self.request("GET", "/v1/schedules")
+        else:
+            data = await self.request("POST", "/v1/schedules", json=settings)
+        if not isinstance(data, dict) or set(data) != {"settings", "profiles", "speakers"}:
+            raise ManagerError("Incompatible scheduler response")
+        return data

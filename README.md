@@ -1,4 +1,4 @@
-# PaperPanel Music v0.3.1
+# PaperPanel Music v0.3.2
 
 E Ink music controller for older e-readers, tested on the Sony PRS-T3 family. A small Linux host runs the server; Home Assistant controls the configured speaker and Spotify account.
 
@@ -134,3 +134,7 @@ They provide connection and service diagnostics, start/stop/restart, release che
 and a native Music update entity with verified downloads and code rollback.
 See [Manager installation](docs/SETUP_MANAGER.md) for the one-time setup.
 No changes to the legacy e-reader interface are needed.
+
+## Wekkers en stille uren (preview)
+
+Zie [Wekkers en stille uren](docs/SCHEDULES.md) voor de instelbare planning, opt-in speakerbescherming, HA-beheer en veilige wekkeropbouw.

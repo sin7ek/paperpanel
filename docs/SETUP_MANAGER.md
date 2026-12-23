@@ -1,4 +1,4 @@
-# PaperPanel Manager (preview 0.1.0)
+# PaperPanel Manager (preview 0.1.1)
 
 The independent Manager runs as a normal systemd user service on the Linux Music host.
 Home Assistant connects directly to it with a dedicated token, a pinned TLS certificate,
@@ -85,10 +85,10 @@ when Manager starts again. No configuration, Spotify token, HA token or cover is
 included in the release payload or intentionally modified by Manager.
 Only routine manager operations are shown in HA, not raw application logs or secrets.
 
-Manager and HA integration version 0.1.0 are a preview; Music updates alone are
+Manager and HA integration version 0.1.1 are a preview; Music updates alone are
 managed remotely in this milestone. Manager itself must be upgraded locally,
 and the HA integration via HACS. Linux updates, reboot, unrestricted commands,
-profile editing, PIN editing and OAuth in HA are not implemented yet.
+profile editing, PIN editing and OAuth in HA are not implemented yet. Quiet-hour and speaker protection settings are available from HA integration options when Music 0.3.2 and Manager 0.1.1 are installed; see [schedules](SCHEDULES.md).
 
 ## Troubleshooting
 
@@ -108,5 +108,4 @@ A Music tag vX.Y.Z matching the VERSION constant in paperpanel.py triggers
 asset. GitHub calculates the release asset SHA-256 digest. Do not publish a release
 tag whose asset has not been built successfully. HACS and Manager releases are
 separate versioned components; the integration manifest version can be incremented
-when HA integration changes. The first Manager preview does not create a new
-Music release because Music 0.3.1 itself is unchanged.
+when HA integration changes. Music releases are published by the tested release workflow, either on a matching tag or manually via workflow dispatch (or a new Music version on main).

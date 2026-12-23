@@ -4,10 +4,74 @@
       "user": {
         "title": "PaperPanel Manager koppelen",
         "description": "Gebruik het IP-adres van de NUC en het Manager-token en de exacte TLS-vingerafdruk die het installatiescript lokaal toont.",
-        "data": {"host": "IPv4-adres NUC", "port": "HTTPS-poort Manager", "token": "Manager-token", "fingerprint": "TLS SHA-256-vingerafdruk"}
+        "data": {
+          "host": "IPv4-adres NUC",
+          "port": "HTTPS-poort Manager",
+          "token": "Manager-token",
+          "fingerprint": "TLS SHA-256-vingerafdruk"
+        }
       }
     },
-    "error": {"cannot_connect": "Verbinding mislukt. Controleer het toegestane HA-bron-IP, het adres, token en de certificaatvingerafdruk.", "invalid_settings": "Ongeldig IP-adres, poort, token of vingerafdruk."},
-    "abort": {"already_configured": "Deze PaperPanel Manager is al ingesteld."}
+    "error": {
+      "cannot_connect": "Verbinding mislukt. Controleer het toegestane HA-bron-IP, het adres, token en de certificaatvingerafdruk.",
+      "invalid_settings": "Ongeldig IP-adres, poort, token of vingerafdruk."
+    },
+    "abort": {
+      "already_configured": "Deze PaperPanel Manager is al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Stille uren",
+        "menu_options": {
+          "profile": "Profielinstellingen",
+          "speaker": "Speakerbescherming",
+          "timezone": "Tijdzone"
+        }
+      },
+      "profile": {
+        "title": "Kies profiel",
+        "data": {
+          "profile": "Profiel"
+        }
+      },
+      "profile_settings": {
+        "title": "Profielinstellingen",
+        "description": "Leeg = geen eigen stille uren. Meerdere dagelijkse tijdsloten scheiden met komma's. Ouder-override is opt-in en vereist een pincode.",
+        "data": {
+          "role": "Rol",
+          "quiet": "Stille uren (20:30-07:00)",
+          "override": "Ouder mag beschermde speakers gebruiken"
+        }
+      },
+      "speaker": {
+        "title": "Kies speaker",
+        "data": {
+          "speaker": "Speaker"
+        }
+      },
+      "speaker_settings": {
+        "title": "Speakerbescherming",
+        "description": "Opt-in: blokkeer deze fysieke speaker tijdens de tijdsloten.",
+        "data": {
+          "enabled": "Bescherming inschakelen",
+          "quiet": "Stille uren (20:30-07:00)"
+        }
+      },
+      "timezone": {
+        "title": "Tijdzone",
+        "data": {
+          "timezone": "IANA-tijdzone"
+        }
+      }
+    },
+    "error": {
+      "invalid_schedule": "Instellingen niet opgeslagen. Controleer de tijdsloten, tijdzone of verbinding.",
+      "pin_required": "Ouder-override vereist een ouderprofiel met pincode."
+    },
+    "abort": {
+      "scheduler_unavailable": "Werk Music en Manager bij en controleer de verbinding."
+    }
   }
 }

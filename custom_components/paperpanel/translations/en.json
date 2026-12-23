@@ -4,10 +4,74 @@
       "user": {
         "title": "Connect PaperPanel Manager",
         "description": "Use the NUC address, Manager token and exact TLS fingerprint printed locally by the installer.",
-        "data": {"host": "NUC IPv4 address", "port": "Manager HTTPS port", "token": "Manager token", "fingerprint": "TLS SHA-256 fingerprint"}
+        "data": {
+          "host": "NUC IPv4 address",
+          "port": "Manager HTTPS port",
+          "token": "Manager token",
+          "fingerprint": "TLS SHA-256 fingerprint"
+        }
       }
     },
-    "error": {"cannot_connect": "Could not connect. Verify the allowed HA source IP, address, token and certificate fingerprint.", "invalid_settings": "Invalid IP, port, token or fingerprint."},
-    "abort": {"already_configured": "This PaperPanel Manager is already configured."}
+    "error": {
+      "cannot_connect": "Could not connect. Verify the allowed HA source IP, address, token and certificate fingerprint.",
+      "invalid_settings": "Invalid IP, port, token or fingerprint."
+    },
+    "abort": {
+      "already_configured": "This PaperPanel Manager is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Quiet hours",
+        "menu_options": {
+          "profile": "Profile settings",
+          "speaker": "Speaker protection",
+          "timezone": "Time zone"
+        }
+      },
+      "profile": {
+        "title": "Choose profile",
+        "data": {
+          "profile": "Profile"
+        }
+      },
+      "profile_settings": {
+        "title": "Profile settings",
+        "description": "Empty means no profile quiet hours. Separate daily windows with commas. Parent override is opt-in and requires a PIN.",
+        "data": {
+          "role": "Role",
+          "quiet": "Quiet hours (20:30-07:00)",
+          "override": "Parent may use protected speakers"
+        }
+      },
+      "speaker": {
+        "title": "Choose speaker",
+        "data": {
+          "speaker": "Speaker"
+        }
+      },
+      "speaker_settings": {
+        "title": "Speaker protection",
+        "description": "Opt-in: block this physical speaker during the configured windows.",
+        "data": {
+          "enabled": "Enable protection",
+          "quiet": "Quiet hours (20:30-07:00)"
+        }
+      },
+      "timezone": {
+        "title": "Time zone",
+        "data": {
+          "timezone": "IANA time zone"
+        }
+      }
+    },
+    "error": {
+      "invalid_schedule": "Settings not saved. Check time windows, time zone or connection.",
+      "pin_required": "Parent override requires a parent profile with PIN."
+    },
+    "abort": {
+      "scheduler_unavailable": "Update Music and Manager and check connectivity."
+    }
   }
 }

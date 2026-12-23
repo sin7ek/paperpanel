@@ -118,12 +118,33 @@ button:active .heartInner .heartLobe { background:#111; }
 button:disabled .heartLobe { background:#777; }
 button:disabled .heartInner .heartLobe { background:#eee; }
 .dark button:disabled .heartInner .heartLobe { background:#222; }
+
+#alarmNav { max-width:76px; }
+#profileSwitch { max-width:29%; }
+#alarmPage { text-align:center; }
+.alarmHeading { font-size:19px; font-weight:bold; margin:5px 0; }
+#alarmSummary { font-size:12px; margin:4px 0; }
+.alarmRow { border:1px solid #777; margin:5px 0; padding:4px; text-align:left; }
+.alarmEdit { width:80%; font-size:15px; text-align:left; }
+.alarmRow button { font-size:13px; margin:2px; padding:4px; }
+.alarmDetail { font-size:12px; max-height:34px; overflow:hidden; padding:3px; }
+#alarmPager { font-size:14px; margin:3px 0; }
+#alarmForm label { display:block; font-size:14px; text-align:left; margin:8px 0; }
+#alarmForm input[type=text], #alarmTarget { width:100%; font-size:17px; padding:5px; background:#fff; color:#111; border:1px solid #777; }
+.dark #alarmForm input[type=text], .dark #alarmTarget { background:#252525; color:#eee; }
+.alarmDays label { display:inline-block!important; margin:4px 2px!important; font-size:12px!important; text-align:center!important; }
+.alarmDays input { display:block; margin:0 auto 2px; }
+.alarmSettings { width:100%; table-layout:fixed; border-spacing:6px; }
+#defaultAlarmButton { font-size:13px; padding:5px; }
+#alarmWarnings { font-size:15px; line-height:1.35; margin:10px 0; max-height:190px; overflow:hidden; }
+#alarmConfirm { font-size:18px; font-weight:bold; margin:8px 0; }
 </style>
 </head>
 <body>
 <div id="wrap">
 <div class="header">
 <button id="themeToggle" type="button" onclick="toggleTheme()" title="Donkere weergave" aria-label="Donkere weergave"><span id="themeMoon" class="themeIcon" aria-hidden="true"><span class="moonDisk"></span><span class="moonMask"></span></span><span id="themeSun" class="themeIcon" aria-hidden="true"><span class="sunDisk"></span><span class="sunRay rayN"></span><span class="sunRay rayNE"></span><span class="sunRay rayE"></span><span class="sunRay raySE"></span><span class="sunRay rayS"></span><span class="sunRay raySW"></span><span class="sunRay rayW"></span><span class="sunRay rayNW"></span></span></button>
+<button id="alarmNav" type="button" style="display:none" onclick="alarmToggle()">Wekker</button>
 <button id="navigation" type="button" onclick="togglePage()">Bibliotheek</button>
 <button id="profileSwitch" style="display:none" type="button" onclick="switchProfile()" title="Wissel profiel">Profiel</button><h1 id="heading">Muziek</h1>
 </div>
@@ -155,6 +176,7 @@ button:disabled .heartInner .heartLobe { background:#eee; }
 <table class="voltable"><tr><td style="width:15%"><button id="vdown" type="button" onclick="volumeStep(-0.05)">&#8722;</button></td>
 <td><div class="trackhit" onclick="volumeAt(event)"><div class="track" id="volbar"><div class="fill" id="volfill"></div></div></div><div id="vlabel">Volume</div></td>
 <td style="width:15%"><button id="vup" type="button" onclick="volumeStep(0.05)">+</button></td></tr></table>
+<div id="alarmNow" style="display:none;text-align:center"><button id="snoozeNow" type="button" onclick="alarmNowAction('snooze')">Snooze</button> <button type="button" onclick="alarmNowAction('stop')">Stop wekker</button></div>
 <div id="status"></div>
 </div>
 <div id="playlistPage">
@@ -168,6 +190,33 @@ button:disabled .heartInner .heartLobe { background:#eee; }
 <div id="playlistList"></div>
 <table class="pager" id="pager"><tr><td><button id="prevpage" type="button" onclick="pageChange(-1)">Vorige</button></td><td><div id="pageNumber" style="text-align:center"></div></td><td><button id="nextpage" type="button" onclick="pageChange(1)">Volgende</button></td></tr></table>
 </div>
+<div id="alarmPage" style="display:none">
+<div id="alarmHeading" class="alarmHeading"></div>
+<div id="alarmSummary"></div>
+<div id="alarmList"></div>
+<div id="alarmPager" style="display:none"><button type="button" onclick="alarmPageMove(-1)">Vorige</button> <span id="alarmPageNumber"></span> <button type="button" onclick="alarmPageMove(1)">Volgende</button></div>
+<button id="newAlarm" type="button" onclick="editAlarm(null)">+ Nieuwe wekker</button>
+<div id="alarmForm" style="display:none">
+ <div id="alarmStep1">
+  <label>Naam <input id="alarmName" type="text" maxlength="40"></label>
+  <label>Tijd <input id="alarmTime" type="text" maxlength="5" value="07:00"></label>
+  <div class="alarmDays"><label><input id="day0" type="checkbox">Ma</label><label><input id="day1" type="checkbox">Di</label><label><input id="day2" type="checkbox">Wo</label><label><input id="day3" type="checkbox">Do</label><label><input id="day4" type="checkbox">Vr</label><label><input id="day5" type="checkbox">Za</label><label><input id="day6" type="checkbox">Zo</label></div>
+  <label><input id="alarmEnabled" type="checkbox"> Wekker aan</label>
+  <button type="button" onclick="alarmStep(2)">Volgende</button> <button type="button" onclick="loadAlarms()">Annuleren</button>
+ </div>
+ <div id="alarmStep2" style="display:none">
+  <label>Muziek <select id="alarmTarget" onchange="alarmInvalidate()"></select></label>
+  <button type="button" id="defaultAlarmButton" onclick="setDefaultAlarm()">Maak gekozen playlist standaard</button>
+  <table class="alarmSettings"><tr><td><label>Volume %<input id="alarmVolume" type="text" maxlength="3"></label></td><td><label>Opbouw min<input id="alarmRamp" type="text" maxlength="2"></label></td></tr><tr><td><label>Duur min<input id="alarmDuration" type="text" maxlength="3"></label></td><td><label>Snooze min<input id="alarmSnooze" type="text" maxlength="3"></label></td></tr></table>
+  <button type="button" onclick="alarmStep(1)">Terug</button> <button type="button" class="black" onclick="previewAlarm()">Controleer</button>
+ </div>
+ <div id="alarmStep3" style="display:none">
+  <div id="alarmConfirm"></div><div id="alarmWarnings"></div>
+  <button type="button" onclick="alarmStep(2)">Wijzigen</button> <button type="button" class="black" onclick="saveAlarm()">Opslaan</button>
+ </div>
+</div>
+</div>
+
 <div id="message"></div>
 </div>
 <script type="text/javascript">
@@ -209,7 +258,7 @@ function submitPin(){
 }
 function activateProfile(id){
  activeProfile=id;pendingProfile=null;activeSpeaker='default';remember('paperpanel-last-profile',id);
- show(el('welcomePage'),false);show(el('navigation'),true);show(el('heading'),false);show(el('profileSwitch'),true);
+ show(el('welcomePage'),false);show(el('navigation'),true);show(el('heading'),false);show(el('profileSwitch'),true);show(el('alarmNav'),true);
  txt(el('profileSwitch'),profileById(id).name);loadPreferences();setPage('now');latestViewport='';fit();refreshConfig(true);
 }
 function switchProfile(){
@@ -218,7 +267,7 @@ function switchProfile(){
  request('POST','/api/lock','{}',function(err){if(err){txt(el('message'),err);nextPoll();return;}remember('paperpanel-last-profile',null);window.location.reload();});
 }
 function loadProfiles(){
- show(el('navigation'),false);show(el('nowPage'),false);show(el('playlistPage'),false);
+ show(el('navigation'),false);show(el('alarmNav'),false);show(el('nowPage'),false);show(el('playlistPage'),false);show(el('alarmPage'),false);
  request('GET','/api/profiles',null,function(err,data){
   if(err){txt(el('message'),err);return;}
   profiles=data.profiles||[];applyTheme(stored('paperpanel-theme')||data.theme,false);renderProfiles();
@@ -268,8 +317,8 @@ function toggleTheme(){applyTheme(currentTheme==='dark'?'light':'dark',true);}
 function offsetY(){return window.pageYOffset||document.documentElement.scrollTop||document.body.scrollTop||0;}
 function viewport(){var h=window.innerHeight||document.documentElement.clientHeight||480,w=window.innerWidth||document.documentElement.clientWidth||360;return {h:h,w:w};}
 function fit(){
- var v=viewport(),w=Math.min(v.w,640),h=v.h,size=Math.max(54,Math.min(300,Math.floor(w*.56),h-(cfg&&cfg.speakers&&cfg.speakers.length>1?375:345)));
- var key=w+'x'+h+'@'+lockY+':'+viewMode+':'+listMode+':'+(cfg&&cfg.speakers?cfg.speakers.length:0);
+ var v=viewport(),w=Math.min(v.w,640),h=v.h,size=Math.max(54,Math.min(300,Math.floor(w*.56),h-(cfg&&cfg.speakers&&cfg.speakers.length>1?375:345)-(current.alarm_active?42:0)));
+ var key=w+'x'+h+'@'+lockY+':'+viewMode+':'+listMode+':'+(cfg&&cfg.speakers?cfg.speakers.length:0)+':'+!!current.alarm_active;
  if(key===latestViewport)return;latestViewport=key;
  el('wrap').style.top=lockY+'px';el('wrap').style.height=h+'px';
  el('artbox').style.width=size+'px';el('artbox').style.height=size+'px';
@@ -335,10 +384,13 @@ function poll(){
 }
 function renderCurrent(){
  updateNowFavorite();
+ show(el('alarmNow'),!!current.alarm_active);fit();
+ if(current.alarm_active)txt(el('snoozeNow'),'Snooze '+current.alarm_active.snooze+'m');
+
  txt(el('title'),current.title||'Kies een playlist');
  txt(el('artist'),current.artist||'');
- txt(el('play'),current.state==='playing'?'Pauze':'Play');
- txt(el('status'),current.state==='playing'?'Speelt':current.state==='paused'?'Gepauzeerd':current.state==='buffering'?'Even laden...':current.state==='unavailable'?'Speaker offline':'Niet aan het afspelen');
+ txt(el('play'),current.state==='playing'?'Pauze':'Play');el('play').disabled=!!current.quiet&&current.state!=='playing';
+ txt(el('status'),current.quiet|| (current.state==='playing'?'Speelt':current.state==='paused'?'Gepauzeerd':current.state==='buffering'?'Even laden...':current.state==='unavailable'?'Speaker offline':'Niet aan het afspelen'));
  var pos=typeof current.position==='number'?current.position:null, dur=typeof current.duration==='number'&&current.duration>0?current.duration:null;
  // Sample progress in 10 sec increments to reduce E Ink refreshes.
  var sample=pos===null?null:current.state==='playing'?Math.floor(pos/10)*10:Math.floor(pos);
@@ -412,9 +464,10 @@ function command(key,id,value,target){
 }
 function setPage(page){
  visiblePage=page;
- show(el('nowPage'),page==='now');show(el('playlistPage'),page==='list');
+ show(el('nowPage'),page==='now');show(el('playlistPage'),page==='list');show(el('alarmPage'),page==='alarms');
+ txt(el('alarmNav'),page==='alarms'?'Terug':'Wekker');
  txt(el('navigation'),page==='now'?'Bibliotheek':'Afspelen');txt(el('message'),'');
- if(page==='list'){refreshConfig();latestViewport='';fit();if(listMode==='library')loadLibrary(false);else renderList();}else renderCurrent();
+ if(page==='alarms'){alarmPageIndex=0;loadAlarms();}else if(page==='list'){refreshConfig();latestViewport='';fit();if(listMode==='library')loadLibrary(false);else renderList();}else renderCurrent();
 }
 function togglePage(){setPage(visiblePage==='now'?'list':'now');}
 function changeMode(mode){
@@ -505,6 +558,93 @@ function refreshConfig(initial){
   if(initial)poll();
  });
 }
+/* ES3-compatible alarm planner, using the same profile/speaker authorization. */
+var alarmData=null, alarmEditing=null, alarmPageIndex=0, alarmDraft=null, alarmGeneration=0, alarmBusy=false, alarmPlaylistItems=[], alarmConfirmedWarnings=[];
+function alarmNowAction(action){if(!current.alarm_active)return;alarmRequest(action,current.alarm_active.id,null,function(err){if(err)txt(el('message'),err);else poll();});}
+function alarmToggle(){if(visiblePage==='alarms')setPage('now');else setPage('alarms');}
+function alarmInvalidate(){alarmDraft=null;}
+function alarmRequest(action,id,data,callback){
+ var body={action:action};if(id)body.id=id;
+ if(action==='default')body.target=data;
+ else if(data){body.alarm=data;if(action==='save')body.confirm=alarmConfirmedWarnings;}
+ request('POST','/api/alarms',jsonText(body),callback);
+}
+// Avoid JSON.stringify dependency in old WebKit.
+function jsonText(x){
+ if(x===null)return 'null';if(typeof x==='boolean'||typeof x==='number')return String(x);
+ if(typeof x==='string')return '"'+x.replace(/["\\\x00-\x1f]/g,function(c){var h=c.charCodeAt(0).toString(16);return '\\u'+('0000'+h).slice(-4);})+'"';
+ var a=[],i;if(Object.prototype.toString.call(x)==='[object Array]'){for(i=0;i<x.length;i++)a.push(jsonText(x[i]));return '['+a.join(',')+']';}
+ for(i in x)if(Object.prototype.hasOwnProperty.call(x,i))a.push(jsonText(i)+':'+jsonText(x[i]));return '{'+a.join(',')+'}';
+}
+function loadAlarms(){
+ if(!activeProfile)return;
+ var gen=++alarmGeneration;alarmBusy=false;alarmDraft=null;show(el('alarmForm'),false);show(el('newAlarm'),true);show(el('alarmList'),true);
+ txt(el('alarmSummary'),'Laden...');
+ request('GET','/api/alarms',null,function(err,data){if(gen!==alarmGeneration||visiblePage!=='alarms')return;if(err){txt(el('alarmSummary'),err);return;}alarmData=data;renderAlarms();});
+}
+function alarmPageMove(d){alarmPageIndex+=d;renderAlarms();}
+function renderAlarms(){
+ if(!alarmData)return;
+ txt(el('alarmHeading'),'Wekkers · '+alarmData.speaker);
+ txt(el('alarmSummary'),alarmData.timezone+(alarmData.quiet?' · Stille uren':''));
+ var host=el('alarmList'),a=alarmData.alarms||[],active=alarmData.active||[],i,j,row,b,detail,live,pages=Math.max(1,Math.ceil(a.length/3));
+ alarmPageIndex=Math.max(0,Math.min(pages-1,alarmPageIndex));
+ while(host.firstChild)host.removeChild(host.firstChild);
+ if(!a.length){row=document.createElement('p');txt(row,'Nog geen wekker ingesteld.');host.appendChild(row);}
+ for(i=alarmPageIndex*3;i<Math.min(a.length,(alarmPageIndex+1)*3);i++){
+  row=document.createElement('div');row.className='alarmRow';b=document.createElement('button');b.type='button';b.className='alarmEdit';txt(b,a[i].time+' · '+a[i].name+(a[i].enabled?'':' (uit)'));
+  b.onclick=(function(item){return function(){editAlarm(item);};})(a[i]);row.appendChild(b);
+  var del=document.createElement('button');del.type='button';txt(del,'Wis');del.onclick=(function(item){return function(){if(window.confirm('Wekker verwijderen?'))alarmRequest('delete',item.id,null,function(err){if(err)txt(el('message'),err);else loadAlarms();});};})(a[i]);row.appendChild(del);
+  live=false;for(j=0;j<active.length;j++)if(active[j].id===a[i].id)live=true;
+  if(live){var snooze=document.createElement('button');snooze.type='button';txt(snooze,'Snooze '+a[i].snooze+'m');snooze.onclick=(function(item){return function(){alarmRequest('snooze',item.id,null,function(err){if(err)txt(el('message'),err);else loadAlarms();});};})(a[i]);row.appendChild(snooze);var stop=document.createElement('button');stop.type='button';txt(stop,'Stop');stop.onclick=(function(item){return function(){alarmRequest('stop',item.id,null,function(err){if(err)txt(el('message'),err);else loadAlarms();});};})(a[i]);row.appendChild(stop);}
+  detail=document.createElement('div');detail.className='alarmDetail';txt(detail,(a[i].result||((a[i].warnings||[])[0])||('Volume '+a[i].volume+'% · '+a[i].ramp+' min opbouw')));row.appendChild(detail);host.appendChild(row);
+ }
+ show(el('alarmPager'),pages>1);txt(el('alarmPageNumber'),(alarmPageIndex+1)+' / '+pages);
+}
+function alarmStep(step){
+ alarmDraft=null;
+ show(el('alarmStep1'),step===1);show(el('alarmStep2'),step===2);show(el('alarmStep3'),step===3);
+ txt(el('message'),'');
+ if(step===2)loadAlarmPlaylists();
+}
+function editAlarm(item){
+ if(!alarmData)return;alarmEditing=item||null;show(el('alarmList'),false);show(el('alarmPager'),false);show(el('newAlarm'),false);show(el('alarmForm'),true);
+ el('alarmName').value=item?item.name:'Wekker';el('alarmTime').value=item?item.time:'07:00';
+ el('alarmEnabled').checked=item?item.enabled:true;
+ for(var i=0;i<7;i++){var yes=!item?i<5:false;if(item)for(var j=0;j<item.days.length;j++)if(item.days[j]===i)yes=true;el('day'+i).checked=yes;}
+ el('alarmVolume').value=item?item.volume:Math.min(20,alarmData.max_volume);el('alarmRamp').value=item?item.ramp:10;el('alarmDuration').value=item?item.duration:30;el('alarmSnooze').value=item?item.snooze:10;
+ alarmPlaylistItems=[];el('alarmTarget')._loaded=false;el('alarmTarget')._selected=item?item.target:'default';alarmStep(1);
+}
+function loadAlarmPlaylists(){
+ var sel=el('alarmTarget'),gen=alarmGeneration,selected=sel.value||sel._selected||'default';if(!sel._loaded)selected=sel._selected||'default';
+ var fill=function(items){
+  while(sel.firstChild)sel.removeChild(sel.firstChild);
+  function opt(id,label){var o=document.createElement('option');o.value=id;txt(o,label);sel.appendChild(o);}
+  opt('default','Standaard wekkerplaylist'+(alarmData.default_target?'':' (nog instellen)'));opt('resume','Laatste muziek');
+  var found=selected==='default'||selected==='resume';for(var i=0;i<items.length;i++)if(items[i].playable&&items[i].kind==='playlist'){opt(items[i].uri,items[i].title);if(items[i].uri===selected)found=true;}
+  if(!found&&selected.indexOf('spotify:playlist:')===0)opt(selected,'Eerder gekozen playlist');sel.value=selected;sel._loaded=true;sel._selected=null;
+ };
+ if(alarmPlaylistItems.length){fill(alarmPlaylistItems);return;}
+ fill([]);request('GET','/api/library?category=playlists',null,function(err,data){if(gen!==alarmGeneration||visiblePage!=='alarms')return;if(err){txt(el('message'),err);return;}alarmPlaylistItems=data.items||[];selected=sel.value||selected;fill(alarmPlaylistItems);});
+}
+function setDefaultAlarm(){
+ var target=el('alarmTarget').value;if(target.indexOf('spotify:playlist:')!==0){txt(el('message'),'Kies eerst een playlist.');return;}
+ alarmRequest('default',null,target,function(err){if(err)txt(el('message'),err);else {alarmData.default_target=target;el('alarmTarget').value='default';txt(el('message'),'Standaard wekkerplaylist opgeslagen.');}});
+}
+function readAlarm(){
+ var days=[],i;for(i=0;i<7;i++)if(el('day'+i).checked)days.push(i);
+ function num(id){var v=el(id).value;return /^[0-9]+$/.test(v)?Number(v):null;}
+ return {name:el('alarmName').value,time:el('alarmTime').value,days:days,target:el('alarmTarget').value,volume:num('alarmVolume'),ramp:num('alarmRamp'),duration:num('alarmDuration'),snooze:num('alarmSnooze'),enabled:el('alarmEnabled').checked};
+}
+function previewAlarm(){
+ if(alarmBusy)return;
+ var data=readAlarm(),gen=alarmGeneration;alarmBusy=true;alarmRequest('preview',alarmEditing&&alarmEditing.id,data,function(err,result){alarmBusy=false;if(gen!==alarmGeneration||visiblePage!=='alarms')return;if(err){txt(el('message'),err);return;}alarmStep(3);alarmDraft=data;alarmConfirmedWarnings=result.warnings||[];txt(el('alarmConfirm'),data.time+' · '+data.name+' · '+data.volume+'% in '+data.ramp+' min');txt(el('alarmWarnings'),(result.warnings||[]).join(' / ')||'Geen andere wekkers in de buurt van dit tijdstip.');});
+}
+function saveAlarm(){
+ if(!alarmDraft||alarmBusy)return;var gen=alarmGeneration;alarmBusy=true;
+ alarmRequest('save',alarmEditing&&alarmEditing.id,alarmDraft,function(err,result){alarmBusy=false;if(gen!==alarmGeneration||visiblePage!=='alarms')return;if(err){txt(el('message'),err);return;}if(!result.ok){alarmConfirmedWarnings=result.warnings||[];txt(el('alarmWarnings'),alarmConfirmedWarnings.join(' / ')+' / Controleer en druk opnieuw op Opslaan.');return;}loadAlarms();txt(el('message'),'Wekker opgeslagen.');});
+}
+
 function hardwareKey(e){
  e=e||window.event;var t=e.target||e.srcElement,tag=t&&t.tagName?String(t.tagName).toLowerCase():'';
  if(tag==='input'||tag==='select'||tag==='textarea')return;

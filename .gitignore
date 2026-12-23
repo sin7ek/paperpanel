@@ -24,3 +24,7 @@ cert.pem
 key.pem
 rollback/
 update-pending
+
+# Private schedules and wake-up routines
+schedule-settings.json
+alarms.json

@@ -1,8 +1,10 @@
 {
   "domain": "paperpanel",
   "name": "PaperPanel",
-  "version": "0.1.0",
-  "codeowners": ["@sin7ek"],
+  "version": "0.1.1",
+  "codeowners": [
+    "@sin7ek"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/sin7ek/paperpanel/blob/main/docs/SETUP_MANAGER.md",
   "issue_tracker": "https://github.com/sin7ek/paperpanel/issues",

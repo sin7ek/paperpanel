@@ -15,6 +15,7 @@ import re
 import secrets
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -24,7 +25,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request, ProxyHand
 import uuid
 import zipfile
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 REPO = "sin7ek/paperpanel"
 RELEASE_URL = "https://api.github.com/repos/" + REPO + "/releases/latest"
 ASSET = "paperpanel-music.zip"
@@ -158,6 +159,29 @@ class Manager:
         self.release = None
         self.checked = None
         self.release_error = None
+
+    def schedules(self, settings=None):
+        # The music CLI owns the validation schema. Fixed executable, fixed
+        # operation, no shell and no token/config content sent to HA.
+        if self.pending.exists() or not self.lock.acquire(blocking=False):
+            raise ManagerError("Another manager operation is running")
+        try:
+            completed = subprocess.run(
+                [sys.executable, str(self.music / "paperpanel.py"), "schedule-settings",
+                 "get" if settings is None else "set"],
+                cwd=self.music, input=None if settings is None else json.dumps(settings),
+                capture_output=True, text=True, timeout=15, check=False,
+            )
+            if completed.returncode:
+                raise ManagerError("Music scheduler rejected settings or is not updated yet")
+            result = json.loads(completed.stdout)
+            if not isinstance(result, dict) or set(result) != {"settings", "profiles", "speakers"}:
+                raise ManagerError("Unexpected scheduler response")
+            return result
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            raise ManagerError("Music scheduler unavailable") from None
+        finally:
+            self.lock.release()
 
     def installed(self):
         try:
@@ -330,27 +354,37 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.authorized():
             return
-        if self.path != "/v1/status":
-            self.reply({"error": "Not found"}, 404)
-            return
         try:
-            self.reply(self.server.manager.status())
+            if self.path == "/v1/status":
+                self.reply(self.server.manager.status())
+            elif self.path == "/v1/schedules":
+                self.reply(self.server.manager.schedules())
+            else:
+                self.reply({"error": "Not found"}, 404)
+        except ManagerError as exc:
+            self.reply({"error": str(exc)}, 400)
         except Exception:
             self.reply({"error": "Status unavailable"}, 503)
 
     def do_POST(self):
         if not self.authorized():
             return
-        if self.path != "/v1/action":
+        if self.path not in ("/v1/action", "/v1/schedules"):
             self.reply({"error": "Not found"}, 404)
             return
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 1024 or self.headers.get_content_type() != "application/json":
+            if not 0 < size <= (32000 if self.path == "/v1/schedules" else 1024) or self.headers.get_content_type() != "application/json":
                 raise ValueError()
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError()
+            if self.path == "/v1/schedules":
+                try:
+                    self.reply(self.server.manager.schedules(data))
+                except ManagerError as exc:
+                    self.reply({"error": str(exc)}, 400)
+                return
             action = data.get("action")
             if action not in ("start", "stop", "restart", "check", "update"):
                 raise ValueError()

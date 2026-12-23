@@ -1,5 +1,12 @@
 # Changelog
 
+## Music 0.3.2 / Manager & HA 0.1.1 (alarm preview)
+- Wekker per profiel en fysieke speaker met meerdere weekdagen, volumeopbouw, duur, snooze en standaardplaylist.
+- Conflictmelding en voorrang voor eerste opbouw/snooze; gecontroleerde overdracht daarna.
+- Instelbare stille uren, opt-in speakerbescherming en ouder-override (standaard uit; pincode vereist), via HA-opties.
+- Nulvolume en bevestigde Spotify-uitgang vóór start; geen inhaalwekkers na herstart.
+- Radio Browser, TuneIn-presets en lokale ambientgeluiden volgen als afzonderlijke mediabronnen.
+
 ## Manager / HA integration 0.1.0 (preview)
 - Aparte TLS-beheeragent met HA-bron-IP-beperking en eigen token.
 - HACS-integratie met servicestatus, versie, start/stop/herstart en Music-update-entiteit.

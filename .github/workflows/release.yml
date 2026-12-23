@@ -2,11 +2,21 @@ name: Music release
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - 'paperpanel.py'
+      - '.github/workflows/release.yml'
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: paperpanel-music-release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -23,22 +33,31 @@ jobs:
       - run: python3 -m unittest -q
       - run: node test_frontend.js
       - name: Build exact Music release payload
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
+        id: package
         run: |
           python3 - <<'PY'
           import os, zipfile
           from pathlib import Path
           from manager.paperpanel_manager import FILES, source_version, version_tuple
           version = source_version(Path("paperpanel.py").read_bytes())
-          assert os.environ["RELEASE_TAG"] == "v" + version
+          tag = "v" + version
+          if os.environ.get("GITHUB_REF", "").startswith("refs/tags/"):
+              assert os.environ["GITHUB_REF_NAME"] == tag
           version_tuple(version)
           with zipfile.ZipFile("paperpanel-music.zip", "w", zipfile.ZIP_DEFLATED) as archive:
               for filename in FILES:
                   archive.write(filename, filename)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("tag=" + tag, file=out)
           PY
-      - name: Publish stable release
+      - name: Publish new stable release only
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" paperpanel-music.zip --verify-tag --title "PaperPanel Music $RELEASE_TAG" --generate-notes
+          RELEASE_TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; existing release is immutable."
+          else
+            gh release create "$RELEASE_TAG" paperpanel-music.zip --target "$GITHUB_SHA" --title "PaperPanel Music $RELEASE_TAG" --generate-notes
+          fi
